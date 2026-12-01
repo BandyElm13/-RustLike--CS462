@@ -467,6 +467,10 @@ PrefabInstance:
     serializedVersion: 3
     m_TransformParent: {fileID: 0}
     m_Modifications:
+    - target: {fileID: 39399862813292437, guid: 89b6cb96ee51fa540baa45f7f2623e73, type: 3}
+      propertyPath: far clip plane
+      value: 10000
+      objectReference: {fileID: 0}
     - target: {fileID: 7949823521151439154, guid: 89b6cb96ee51fa540baa45f7f2623e73, type: 3}
       propertyPath: m_IsActive
       value: 1
