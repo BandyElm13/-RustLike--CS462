@@ -29,6 +29,14 @@ public class PressPlay : MonoBehaviour
 
     private IEnumerator PlayThenLoad()
     {
+        // A scene that isn't in File > Build Profiles > Scene List (or a typo) can't load: say so instead of hanging.
+        if (!Application.CanStreamedLevelBeLoaded(sceneToLoad))
+        {
+            Debug.LogError($"PressPlay: scene '{sceneToLoad}' can't be loaded. Check the name matches the scene file exactly " +
+                           "and that it is in File > Build Profiles > Scene List.", this);
+            yield break;
+        }
+
         // Block repeat clicks while the sound plays
         button.interactable = false;
 
@@ -42,6 +50,7 @@ public class PressPlay : MonoBehaviour
         // New run: Time Alive and score from the previous run are cleared here.
         RunTimer.ResetRun();
         EnemyStats.currentScore = 0;
+        ShipState.ResetRun(); // new run: ship back at its home planet with a full tank (HubScripts)
         SceneManager.LoadScene(sceneToLoad);
     }
 

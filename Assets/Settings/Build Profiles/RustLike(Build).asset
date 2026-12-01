@@ -34,6 +34,9 @@ MonoBehaviour:
   - m_enabled: 1
     m_path: Assets/RustLike-Project/Scenes/DeathScene.unity
     m_guid: a783897147a78ec49814849193e770b5
+  - m_enabled: 1
+    m_path: Assets/RustLike-Project/Scenes/Hub.unity
+    m_guid: 33c15c0e2fc9ce14b823b7ddb7b892eb
   m_HasScriptingDefines: 0
   m_ScriptingDefines: []
   m_PlayerSettingsYaml:

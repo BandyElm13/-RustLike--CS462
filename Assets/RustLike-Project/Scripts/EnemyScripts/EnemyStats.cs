@@ -315,7 +315,8 @@ public class EnemyStats : MonoBehaviour
 
     protected bool PlayerAlive()
     {
-        return player != null && playerStats != null && !playerStats.isDead;
+        return player != null && playerStats != null && !playerStats.isDead
+            && !ShipCinematics.PlayerInvulnerable; // enemies stop targeting during ship cinematics (HubScripts)
     }
 
     /// <summary>
