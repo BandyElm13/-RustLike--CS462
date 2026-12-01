@@ -7,7 +7,7 @@ using UnityEngine.UI;
 public class PressPlay : MonoBehaviour
 {
     // Must match a scene name added to File > Build Profiles (Scene List)
-    [SerializeField] private string sceneToLoad = "GameScene";
+    [SerializeField] private string sceneToLoad = "Hub";
     [SerializeField] private AudioClip clickSound;
     [SerializeField] public AudioSource audioSource;
 
