@@ -95,9 +95,9 @@ public class Screen2Script : MonoBehaviour
         string n = planet.PlanetName;
 
         if (ship != null && planet == ship.HomePlanet)
-            return $"{n}: our homeworld. The last place in the system the machines have not reached. " +
-                   "SS-Port was built in its shipyards to take the fight back to them.\n\n" +
-                   "Landing is locked while the fleet is away. Orders are clear: don't come home until the job is done.";
+            return $"{n}: A robot manufacturing and testing cite for new technologies. \n" +
+            "Last Operational Unkown \n" +
+            "Danger Level: Medium";
         if (planet.CanLand)
             return $"{n}: once a factory world, now ruled by the rogue robots that built themselves out of its cities. " +
                    "Scans show a working teleporter network leading to underground complexes.\n\n" +

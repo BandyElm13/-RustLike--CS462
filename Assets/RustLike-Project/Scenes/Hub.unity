@@ -139,7 +139,7 @@ MonoBehaviour:
   mainScreen: {fileID: 0}
   screenText: {fileID: 0}
   font: {fileID: 0}
-  viewPoint: {fileID: 860424959}
+  viewPoint: {fileID: 0}
   distanceUnit: Mm
   refreshInterval: 0.25
   planetInfo: []
@@ -172,7 +172,7 @@ GameObject:
   m_Component:
   - component: {fileID: 278636052}
   m_Layer: 0
-  m_Name: empty
+  m_Name: Screen1
   m_TagString: Untagged
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0
@@ -186,13 +186,13 @@ Transform:
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 278636051}
   serializedVersion: 2
-  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
-  m_LocalPosition: {x: -25786.338, y: 43.12727, z: -0.05}
-  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_LocalRotation: {x: -0, y: 1, z: -0, w: 0}
+  m_LocalPosition: {x: -0.07142926, y: 47.46753, z: -5.5161834}
+  m_LocalScale: {x: 1.4285715, y: 1.4285713, z: 1.4285715}
   m_ConstrainProportionsScale: 0
   m_Children: []
-  m_Father: {fileID: 0}
-  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+  m_Father: {fileID: 1889538343}
+  m_LocalEulerAnglesHint: {x: 0, y: 90, z: 0}
 --- !u!1 &333021914 stripped
 GameObject:
   m_CorrespondingSourceObject: {fileID: -1346437154415464734, guid: 82f0c850d5e7dcf428fccc0dc7e5060e, type: 3}
@@ -224,6 +224,37 @@ MonoBehaviour:
   alignBottomToPlanet: 1
   shipUpAxis: {x: 0, y: 1, z: 0}
   engineSound: {fileID: 0}
+--- !u!1 &412145639
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 412145640}
+  m_Layer: 0
+  m_Name: PlayerSpawnPoint
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!4 &412145640
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 412145639}
+  serializedVersion: 2
+  m_LocalRotation: {x: -0, y: 0.7071068, z: -0, w: 0.7071068}
+  m_LocalPosition: {x: -0.31, y: 40.571514, z: -4.68}
+  m_LocalScale: {x: 1.4285711, y: 1.4285713, z: 1.4285711}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 1889538343}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!1001 &509016261
 PrefabInstance:
   m_ObjectHideFlags: 0
@@ -339,7 +370,7 @@ MonoBehaviour:
   canLand: 0
   landingSceneName: 
   sun: {fileID: 1816924768}
-  orbitDegreesPerSecond: 5
+  orbitDegreesPerSecond: 1
   orbitAxis: {x: 0, y: 1, z: 0}
   orbitRadiusOverride: 0
   shipOrbitDistance: 0
@@ -440,7 +471,7 @@ MonoBehaviour:
   canLand: 1
   landingSceneName: Planet-1-RobotWorld
   sun: {fileID: 1816924768}
-  orbitDegreesPerSecond: 4
+  orbitDegreesPerSecond: 1
   orbitAxis: {x: 0, y: 1, z: 0}
   orbitRadiusOverride: 0
   shipOrbitDistance: 0
@@ -468,13 +499,25 @@ PrefabInstance:
     serializedVersion: 3
     m_TransformParent: {fileID: 0}
     m_Modifications:
+    - target: {fileID: 7949823521151439154, guid: 89b6cb96ee51fa540baa45f7f2623e73, type: 3}
+      propertyPath: m_IsActive
+      value: 1
+      objectReference: {fileID: 0}
+    - target: {fileID: 7999520525867003029, guid: 89b6cb96ee51fa540baa45f7f2623e73, type: 3}
+      propertyPath: m_LocalPosition.x
+      value: -0.077
+      objectReference: {fileID: 0}
+    - target: {fileID: 7999520525867003029, guid: 89b6cb96ee51fa540baa45f7f2623e73, type: 3}
+      propertyPath: m_LocalPosition.z
+      value: -0.124
+      objectReference: {fileID: 0}
     - target: {fileID: 8299686658269122747, guid: 89b6cb96ee51fa540baa45f7f2623e73, type: 3}
       propertyPath: m_Name
       value: Player
       objectReference: {fileID: 0}
     - target: {fileID: 8413092851601441755, guid: 89b6cb96ee51fa540baa45f7f2623e73, type: 3}
       propertyPath: m_LocalPosition.x
-      value: -25788.71
+      value: -25789.281
       objectReference: {fileID: 0}
     - target: {fileID: 8413092851601441755, guid: 89b6cb96ee51fa540baa45f7f2623e73, type: 3}
       propertyPath: m_LocalPosition.y
@@ -482,7 +525,7 @@ PrefabInstance:
       objectReference: {fileID: 0}
     - target: {fileID: 8413092851601441755, guid: 89b6cb96ee51fa540baa45f7f2623e73, type: 3}
       propertyPath: m_LocalPosition.z
-      value: -2.34
+      value: 0.71
       objectReference: {fileID: 0}
     - target: {fileID: 8413092851601441755, guid: 89b6cb96ee51fa540baa45f7f2623e73, type: 3}
       propertyPath: m_LocalRotation.w
@@ -527,7 +570,7 @@ GameObject:
   m_Component:
   - component: {fileID: 860424959}
   m_Layer: 0
-  m_Name: empty (2)
+  m_Name: Screen3
   m_TagString: Untagged
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0
@@ -541,13 +584,13 @@ Transform:
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 860424958}
   serializedVersion: 2
-  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
-  m_LocalPosition: {x: -25786.338, y: 43.12727, z: 2.455}
-  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_LocalRotation: {x: -0, y: 0.9659259, z: -0, w: 0.25881904}
+  m_LocalPosition: {x: 3.5071423, y: 47.46753, z: -4.394532}
+  m_LocalScale: {x: 1.4285713, y: 1.4285713, z: 1.4285713}
   m_ConstrainProportionsScale: 0
   m_Children: []
-  m_Father: {fileID: 0}
-  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+  m_Father: {fileID: 1889538343}
+  m_LocalEulerAnglesHint: {x: 0, y: 60, z: 0}
 --- !u!1 &1190472740 stripped
 GameObject:
   m_CorrespondingSourceObject: {fileID: 919132149155446097, guid: 82f0c850d5e7dcf428fccc0dc7e5060e, type: 3}
@@ -658,7 +701,7 @@ MonoBehaviour:
   canLand: 0
   landingSceneName: 
   sun: {fileID: 1816924768}
-  orbitDegreesPerSecond: 3
+  orbitDegreesPerSecond: 1
   orbitAxis: {x: 0, y: 1, z: 0}
   orbitRadiusOverride: 0
   shipOrbitDistance: 0
@@ -698,7 +741,7 @@ MonoBehaviour:
   mainScreen: {fileID: 0}
   screenText: {fileID: 0}
   font: {fileID: 0}
-  viewPoint: {fileID: 2009351377}
+  viewPoint: {fileID: 0}
   loreEntries: []
 --- !u!114 &1668882091
 MonoBehaviour:
@@ -976,7 +1019,19 @@ PrefabInstance:
       objectReference: {fileID: 2100000, guid: c6b3ad30bcfc5ba46b2bb1d2992cac4f, type: 2}
     m_RemovedComponents: []
     m_RemovedGameObjects: []
-    m_AddedGameObjects: []
+    m_AddedGameObjects:
+    - targetCorrespondingSourceObject: {fileID: -8679921383154817045, guid: 82f0c850d5e7dcf428fccc0dc7e5060e, type: 3}
+      insertIndex: -1
+      addedObject: {fileID: 412145640}
+    - targetCorrespondingSourceObject: {fileID: -8679921383154817045, guid: 82f0c850d5e7dcf428fccc0dc7e5060e, type: 3}
+      insertIndex: -1
+      addedObject: {fileID: 278636052}
+    - targetCorrespondingSourceObject: {fileID: -8679921383154817045, guid: 82f0c850d5e7dcf428fccc0dc7e5060e, type: 3}
+      insertIndex: -1
+      addedObject: {fileID: 2009351377}
+    - targetCorrespondingSourceObject: {fileID: -8679921383154817045, guid: 82f0c850d5e7dcf428fccc0dc7e5060e, type: 3}
+      insertIndex: -1
+      addedObject: {fileID: 860424959}
     m_AddedComponents:
     - targetCorrespondingSourceObject: {fileID: 919132149155446097, guid: 82f0c850d5e7dcf428fccc0dc7e5060e, type: 3}
       insertIndex: -1
@@ -1017,11 +1072,19 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: fec645b475916d04eaa19aa0c638c8f6, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::PlanetaryInjectionTransition
-  ship: {fileID: 1889538343}
+  ship: {fileID: 0}
   homePlanet: {fileID: 738661271}
   startPlanetName: XP2-010
-  planets: []
+  planets:
+  - {fileID: 509016264}
+  - {fileID: 738661271}
+  - {fileID: 1244201713}
+  - {fileID: 2116701362}
   player: {fileID: 1244117891}
+  playerSpawnPoint: {fileID: 0}
+  holdStillInOrbit: 1
+  rescuePlayer: 1
+  rescueDropDistance: 4
   orbitDegreesPerSecond: 1
   maxFuel: 100
   startingFuel: 100
@@ -1048,7 +1111,7 @@ GameObject:
   m_Component:
   - component: {fileID: 2009351377}
   m_Layer: 0
-  m_Name: empty (1)
+  m_Name: Screen2
   m_TagString: Untagged
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0
@@ -1062,13 +1125,13 @@ Transform:
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 2009351376}
   serializedVersion: 2
-  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
-  m_LocalPosition: {x: -25786.338, y: 43.12727, z: -2.295}
-  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_LocalRotation: {x: -0, y: 0.9659258, z: -0, w: -0.2588191}
+  m_LocalPosition: {x: -3.2785723, y: 47.46753, z: -4.5033484}
+  m_LocalScale: {x: 1.4285713, y: 1.4285713, z: 1.4285713}
   m_ConstrainProportionsScale: 0
   m_Children: []
-  m_Father: {fileID: 0}
-  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+  m_Father: {fileID: 1889538343}
+  m_LocalEulerAnglesHint: {x: 0, y: 120, z: 0}
 --- !u!1 &2026061820
 GameObject:
   m_ObjectHideFlags: 0
@@ -1335,7 +1398,7 @@ MonoBehaviour:
   canLand: 0
   landingSceneName: 
   sun: {fileID: 1816924768}
-  orbitDegreesPerSecond: 0
+  orbitDegreesPerSecond: 1
   orbitAxis: {x: 0, y: 1, z: 0}
   orbitRadiusOverride: 0
   shipOrbitDistance: 0
@@ -1366,6 +1429,3 @@ SceneRoots:
   - {fileID: 1244201711}
   - {fileID: 2116701360}
   - {fileID: 854571330}
-  - {fileID: 278636052}
-  - {fileID: 2009351377}
-  - {fileID: 860424959}

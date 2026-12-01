@@ -32,10 +32,24 @@ public class PlanetaryInjectionTransition : MonoBehaviour
     [SerializeField] private string startPlanetName = "XP2-010";
     [Tooltip("Planets shown on the monitors, in order. Empty = every PlanetOrbit in the scene, sorted by distance from the Sun.")]
     [SerializeField] private List<PlanetOrbit> planets = new List<PlanetOrbit>();
-    [Tooltip("The player in this scene. Empty = the object tagged Player.")]
+    [Tooltip("The player in this scene. Empty = the object tagged Player. Keep the Player OUTSIDE the Starship in the Hierarchy.")]
     [SerializeField] private Transform player;
+    [Tooltip("Optional empty INSIDE the Starship (child of it) where the player stands when the Hub loads. " +
+             "Empty = wherever you placed the Player relative to the ship.")]
+    [SerializeField] private Transform playerSpawnPoint;
 
     [Header("Parking Orbit")]
+    [Tooltip("ON (recommended): while the ship is parked (you walking around inside, or looking at a monitor) the ship " +
+             "and the planets' orbits hold still, so the floor never moves out from under you. Planets still spin, and " +
+             "the orbits run again during the travel cinematic. " +
+             "OFF: the ship keeps orbiting and tries to drag the player along. With a big/fast system (e.g. a planet " +
+             "25000 units from the Sun at 4 deg/s moves ~1700 units/second) it leaves the player behind in space.")]
+    [UnityEngine.Serialization.FormerlySerializedAs("holdStillWhileWalking")]
+    [SerializeField] private bool holdStillInOrbit = true;
+    [Tooltip("Safety net: if the player ever ends up outside the ship's hull, or drops more than Rescue Drop Distance " +
+             "below the spawn spot (e.g. through a gap in the floor), put them back at the spawn spot.")]
+    [SerializeField] private bool rescuePlayer = true;
+    [SerializeField] private float rescueDropDistance = 4f;
     [Tooltip("How fast the ship circles the planet it is parked at (degrees per second). 0 = hold position. Keep it small.")]
     [SerializeField] private float orbitDegreesPerSecond = 1f;
 
@@ -114,6 +128,9 @@ public class PlanetaryInjectionTransition : MonoBehaviour
     private Quaternion parkRotation = Quaternion.identity;
     private float parkRatio = 3f; // parking distance / planet radius
     private float shipSize;
+    private Renderer[] shipRenderers;
+    private Vector3 authoredPlayerLocalPos;
+    private Vector3 authoredPlayerLocalFwd = Vector3.forward;
 
     private void Awake()
     {
@@ -122,6 +139,14 @@ public class PlanetaryInjectionTransition : MonoBehaviour
         if (player == null) player = ShipCinematics.FindPlayer();
         if (player != null)
         {
+            // A Rigidbody player nested under the moving ship gets moved twice (by the parent AND by physics)
+            // and flies off. Take it out of the ship; the scripts carry it when needed.
+            if (player.IsChildOf(ship))
+            {
+                Debug.LogWarning("PlanetaryInjectionTransition: the Player was a child of the Starship. Moving it out " +
+                                 "(drag the Player out of the Starship in the Hierarchy to stop this warning).", this);
+                player.SetParent(null, true);
+            }
             playerBody = player.GetComponent<Rigidbody>();
 
             // Inside the ship "down" is the ship's floor, not a planet. If a planet in the Hub still has a
@@ -150,6 +175,11 @@ public class PlanetaryInjectionTransition : MonoBehaviour
 
         // Planets have not moved yet (PlanetOrbit waits until Start), so this is the layout you built.
         parkRotation = ship.rotation;
+        if (player != null)
+        {
+            authoredPlayerLocalPos = ship.InverseTransformPoint(player.position);
+            authoredPlayerLocalFwd = Quaternion.Inverse(ship.rotation) * player.forward;
+        }
         if (homePlanet != null)
         {
             Vector3 offset = ship.position - homePlanet.transform.position;
@@ -185,16 +215,42 @@ public class PlanetaryInjectionTransition : MonoBehaviour
         ShipState.CurrentPlanetName = CurrentPlanet.PlanetName;
         orbitAngle = ShipState.ShipOrbitAngle;
 
+        // 1) Ship first, 2) then the player to a safe spot inside it, with all motion cleared.
         Pose pose = ParkingPose(CurrentPlanet, CurrentPlanet.transform.position);
         TeleportShip(pose);
+        PlacePlayerInShip();
         parked = true;
+        // Set before the first physics step so the planets can't slide away from the freshly parked ship.
+        PlanetOrbit.Paused = holdStillInOrbit;
     }
+
+    /// <summary>True while the player is walking around (not frozen in a monitor view or cinematic).</summary>
+    private bool PlayerWalking => playerBody != null && !playerBody.isKinematic;
+
+    private void OnDisable() => PlanetOrbit.Paused = false;
 
     private void FixedUpdate()
     {
         if (!parked || CurrentPlanet == null) return;
 
         float dt = Time.fixedDeltaTime;
+        if (fuelRechargePerSecond > 0f && ShipState.Fuel < ShipState.MaxFuel)
+            ShipState.AddFuel(fuelRechargePerSecond * dt); // AddFuel stops at Max Fuel
+
+        // Parked: freeze the ship and the planets' orbits so the floor never moves under the player.
+        // (A planet far from the Sun moves tens of units every physics step; nothing can carry a walking
+        // Rigidbody player along reliably at that speed, so the ship would simply fly off without them.)
+        PlanetOrbit.Paused = holdStillInOrbit;
+
+        if (rescuePlayer && PlayerWalking && PlayerLost(out string why))
+        {
+            Debug.LogWarning($"PlanetaryInjectionTransition: the player {why}; putting them back at the spawn spot. " +
+                             "If this keeps happening, check the floor collider (see HUB_SETUP_GUIDE troubleshooting).", this);
+            PlacePlayerInShip();
+        }
+
+        if (holdStillInOrbit) return;
+
         orbitAngle = Mathf.Repeat(orbitAngle + orbitDegreesPerSecond * dt, 360f);
         ShipState.ShipOrbitAngle = orbitAngle;
 
@@ -205,17 +261,107 @@ public class PlanetaryInjectionTransition : MonoBehaviour
         shipBody.MovePosition(target.position);
         shipBody.MoveRotation(target.rotation);
 
-        // Carry the player: add the ship's motion at the player's spot to their velocity.
-        // (The controller sets velocity every step, so this has to be re-added every step.)
-        if (playerBody != null && !playerBody.isKinematic && step.magnitude < 20f)
+        // Only with Hold Still In Orbit OFF: carry a walking player by adding the ship's motion to
+        // their velocity (the controller resets velocity every step, so it's re-added every step).
+        // Skipped for big jumps or if the player isn't actually aboard, so it can never fling them.
+        if (PlayerWalking && step.magnitude < 5f && IsAboard(playerBody.position))
         {
-            Vector3 shipVelocity = step / dt;
             Vector3 spin = Vector3.up * (orbitDegreesPerSecond * Mathf.Deg2Rad);
-            playerBody.linearVelocity += shipVelocity + Vector3.Cross(spin, playerBody.position - oldPos);
+            Vector3 carry = step / dt + Vector3.Cross(spin, playerBody.position - oldPos);
+            playerBody.linearVelocity += Vector3.ClampMagnitude(carry, 50f);
         }
+    }
 
-        if (fuelRechargePerSecond > 0f && ShipState.Fuel < ShipState.MaxFuel)
-            ShipState.AddFuel(fuelRechargePerSecond * dt); // AddFuel stops at Max Fuel
+    // Roughly inside the ship (within its size from the ship's renderer center).
+    private bool IsAboard(Vector3 point)
+    {
+        Bounds hull = ShipBounds();
+        hull.Expand(1f);
+        return hull.Contains(point);
+    }
+
+    /// <summary>World bounds of all the ship's renderers (body, monitors, button...).</summary>
+    private Bounds ShipBounds()
+    {
+        bool any = false;
+        Bounds b = new Bounds(ship.position, Vector3.one * ShipSize() * 2f);
+        if (shipRenderers == null) shipRenderers = ship.GetComponentsInChildren<Renderer>();
+        foreach (Renderer r in shipRenderers)
+        {
+            if (r == null || r is ParticleSystemRenderer || (player != null && r.transform.IsChildOf(player))) continue;
+            if (!any) { b = r.bounds; any = true; }
+            else b.Encapsulate(r.bounds);
+        }
+        return b;
+    }
+
+    private bool PlayerLost(out string why)
+    {
+        why = null;
+        if (player == null || playerBody == null) return false;
+        Vector3 p = playerBody.position;
+        Bounds hull = ShipBounds();
+        hull.Expand(2f);
+        if (!hull.Contains(p)) { why = "left the ship's hull"; return true; }
+        float drop = Vector3.Dot(SpawnPose().position - p, ship.up);
+        if (drop > rescueDropDistance) { why = $"fell {drop:0.0} units below the spawn spot"; return true; }
+        return false;
+    }
+
+    /// <summary>Where the player stands inside the ship: the spawn point, or where you placed them relative to the ship.</summary>
+    private Pose SpawnPose()
+    {
+        Vector3 pos;
+        Vector3 fwd;
+        if (playerSpawnPoint != null)
+        {
+            pos = playerSpawnPoint.position;
+            fwd = playerSpawnPoint.forward;
+        }
+        else
+        {
+            pos = ship.TransformPoint(authoredPlayerLocalPos);
+            fwd = ship.rotation * authoredPlayerLocalFwd;
+        }
+        // Keep the player upright (world gravity in the Hub); only take the facing.
+        fwd = Vector3.ProjectOnPlane(fwd, Vector3.up);
+        Quaternion rot = fwd.sqrMagnitude > 0.0001f ? Quaternion.LookRotation(fwd, Vector3.up)
+                                                    : (player != null ? player.rotation : Quaternion.identity);
+        return new Pose(pos, rot);
+    }
+
+    /// <summary>
+    /// Puts the player at the spawn point (or the same spot relative to the ship as you placed them),
+    /// facing the same way, with velocity cleared and physics synced, so nothing can push or launch them.
+    /// </summary>
+    private void PlacePlayerInShip()
+    {
+        if (player == null) return;
+        Pose pose = SpawnPose();
+        TeleportPlayer(pose.position, pose.rotation);
+    }
+
+    /// <summary>Teleport the player safely (Rigidbody and/or CharacterController).</summary>
+    public void TeleportPlayer(Vector3 pos, Quaternion rot)
+    {
+        if (player == null) return;
+        CharacterController cc = player.GetComponent<CharacterController>();
+        bool ccWasOn = cc != null && cc.enabled;
+        if (ccWasOn) cc.enabled = false; // a CharacterController ignores/undoes transform moves while enabled
+
+        player.SetPositionAndRotation(pos, rot);
+        if (playerBody != null)
+        {
+            playerBody.position = pos;
+            playerBody.rotation = rot;
+            if (!playerBody.isKinematic)
+            {
+                playerBody.linearVelocity = Vector3.zero;
+                playerBody.angularVelocity = Vector3.zero;
+            }
+        }
+        Physics.SyncTransforms();
+        if (ccWasOn) cc.enabled = true;
     }
 
     // ------------------------------------------------------------------ Travel
@@ -302,6 +448,7 @@ public class PlanetaryInjectionTransition : MonoBehaviour
         EnterCinematicMode();
         ShipCinematics.FrozenPlayer frozen = ShipCinematics.FreezePlayer(player, ship, true);
         ShipCinematics.CameraHandle cam = ShipCinematics.TakeCamera(PlayerCamera);
+        PlanetOrbit.Paused = false; // the solar system moves while we fly (the player is locked to the ship)
 
         PlanetOrbit from = CurrentPlanet;
         Vector3 p0 = ship.position;
@@ -342,7 +489,9 @@ public class PlanetaryInjectionTransition : MonoBehaviour
             {
                 Pose chasePose = ChasePose(pos, flyDir, chase);
                 float blendIn = Mathf.SmoothStep(0f, 1f, t / Mathf.Max(0.01f, cameraBlendSeconds));
-                cam.SetPose(Lerp(cam.HomePose, chasePose, blendIn), 10f);
+                // No extra smoothing: the chase pose is already smooth, and smoothing a camera that follows
+                // a ship moving hundreds of units per second makes it lag far behind (outside the ship).
+                cam.SetPose(Lerp(cam.HomePose, chasePose, blendIn), 0f);
                 cam.Camera.fieldOfView = baseFov + fovKick * Mathf.Sin(u * Mathf.PI);
             }
             yield return null;
@@ -350,6 +499,7 @@ public class PlanetaryInjectionTransition : MonoBehaviour
 
         CurrentPlanet = to;
         ShipState.CurrentPlanetName = to.PlanetName;
+        PlanetOrbit.Paused = holdStillInOrbit; // arrived: stop the orbits again before the camera returns
 
         // Settle into orbit while the camera goes back to the player.
         float back = 0f;
@@ -423,6 +573,7 @@ public class PlanetaryInjectionTransition : MonoBehaviour
             shipBody.interpolation = RigidbodyInterpolation.Interpolate;
         }
         parked = true;
+        PlanetOrbit.Paused = holdStillInOrbit;
     }
 
     /// <summary>Size of the ship (largest bounds extent), used for camera distance and landing height.</summary>
@@ -465,31 +616,16 @@ public class PlanetaryInjectionTransition : MonoBehaviour
         return u * u * u * a + 3f * u * u * t * b + 3f * u * t * t * c + t * t * t * d;
     }
 
-    // Moves the ship instantly and brings a free (walking) player along so they stay inside.
+    // Moves the ship instantly. (The player is placed afterwards by PlacePlayerInShip.)
     private void TeleportShip(Pose pose)
     {
-        Vector3 localPlayerPos = player != null ? ship.InverseTransformPoint(player.position) : Vector3.zero;
-        Quaternion delta = pose.rotation * Quaternion.Inverse(ship.rotation);
-
         ship.SetPositionAndRotation(pose.position, pose.rotation);
         if (shipBody != null)
         {
             shipBody.position = pose.position;
             shipBody.rotation = pose.rotation;
         }
-
-        if (player != null && !player.IsChildOf(ship))
-        {
-            Vector3 newPos = ship.TransformPoint(localPlayerPos);
-            Quaternion newRot = delta * player.rotation;
-            player.SetPositionAndRotation(newPos, newRot);
-            if (playerBody != null)
-            {
-                playerBody.position = newPos;
-                playerBody.rotation = newRot;
-                if (!playerBody.isKinematic) playerBody.linearVelocity = Vector3.zero;
-            }
-        }
+        Physics.SyncTransforms();
     }
 }
 
@@ -760,6 +896,7 @@ public static class ShipCinematics
         if (f == null || f.player == null) return;
 
         f.player.SetParent(f.oldParent, true);
+        Physics.SyncTransforms(); // physics must see the player's real spot before it becomes dynamic again
         foreach (Renderer r in f.hidden) if (r != null) r.enabled = true;
 
         if (f.body != null)

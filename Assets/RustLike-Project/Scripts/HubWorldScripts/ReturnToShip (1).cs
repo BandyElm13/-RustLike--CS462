@@ -168,9 +168,10 @@ public class ReturnToShip : MonoBehaviour
         {
             body.position = pos;
             body.rotation = rot;
-            if (!body.isKinematic) body.linearVelocity = Vector3.zero;
+            if (!body.isKinematic) { body.linearVelocity = Vector3.zero; body.angularVelocity = Vector3.zero; }
         }
         player.SetPositionAndRotation(pos, rot);
+        Physics.SyncTransforms();
     }
 
     // On a round planet "up" points away from the GravityAttractor; on a flat map it's world up.

@@ -59,6 +59,15 @@ public class PlanetOrbit : MonoBehaviour
     /// </summary>
     public Vector3 OrbitPosition { get; private set; }
 
+    /// <summary>
+    /// When true, every planet holds its place in its orbit (they keep spinning on their axis).
+    /// Set by PlanetaryInjectionTransition while the player walks around the ship, so the ship can stay still.
+    /// </summary>
+    public static bool Paused;
+
+    [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+    private static void ResetPaused() => Paused = false;
+
     /// <summary>Planet radius in world units (for landing and parking distance).</summary>
     public float SurfaceRadius
     {
@@ -124,6 +133,7 @@ public class PlanetOrbit : MonoBehaviour
     private void FixedUpdate()
     {
         if (!ready) return;
+        if (Paused) { body.MovePosition(OrbitPosition); return; } // hold still (keeps the Rigidbody settled)
         angle = Mathf.Repeat(angle + orbitDegreesPerSecond * Time.fixedDeltaTime, 360f);
         OrbitPosition = ComputePosition(angle);
         body.MovePosition(OrbitPosition);
