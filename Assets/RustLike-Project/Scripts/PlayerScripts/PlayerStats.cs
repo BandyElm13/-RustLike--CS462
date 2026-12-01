@@ -67,6 +67,7 @@ public class PlayerStats : MonoBehaviour
     public void takeDamage(int amount)
     {
         if (isDead) return;
+        if (ShipCinematics.PlayerInvulnerable) return; // no damage during ship take-off/landing/travel (HubScripts)
 
         currentPlayerHealth -= amount;
         if (currentPlayerHealth < 0) currentPlayerHealth = 0;
