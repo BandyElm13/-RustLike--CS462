@@ -26,6 +26,9 @@ MonoBehaviour:
     m_path: Assets/RustLike-Project/Scenes/Main Menu.unity
     m_guid: 99c9720ab356a0642a771bea13969a05
   - m_enabled: 1
+    m_path: Assets/RustLike-Project/Scenes/Hub.unity
+    m_guid: 33c15c0e2fc9ce14b823b7ddb7b892eb
+  - m_enabled: 1
     m_path: Assets/RustLike-Project/Scenes/Planet-1-RobotWorld.unity
     m_guid: 31dcfbe111b19ca4bbcd3ac5336ca5b7
   - m_enabled: 1
@@ -34,9 +37,6 @@ MonoBehaviour:
   - m_enabled: 1
     m_path: Assets/RustLike-Project/Scenes/DeathScene.unity
     m_guid: a783897147a78ec49814849193e770b5
-  - m_enabled: 1
-    m_path: Assets/RustLike-Project/Scenes/Hub.unity
-    m_guid: 33c15c0e2fc9ce14b823b7ddb7b892eb
   m_HasScriptingDefines: 0
   m_ScriptingDefines: []
   m_PlayerSettingsYaml:
