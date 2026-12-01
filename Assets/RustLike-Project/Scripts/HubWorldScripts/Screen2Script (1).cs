@@ -89,36 +89,49 @@ public class Screen2Script : MonoBehaviour
 
     // Placeholder lore so the screen isn't empty before the team writes the real story.
     // Picked by the planet's role (home / landable / restricted), so it works whatever the planets are named.
-    private string DefaultLore(PlanetOrbit planet)
+
+private string DefaultLore(PlanetOrbit planet)
+{
+    PlanetaryInjectionTransition ship = mainScreen != null ? mainScreen.ShipController : null;
+    string n = planet.PlanetName;
+
+  int index = -1;
+if (ship != null)
+    for (int i = 0; i < ship.Planets.Count; i++)
+        if (ship.Planets[i] == planet) { index = i; break; }
+
+    switch (index)
     {
-        PlanetaryInjectionTransition ship = mainScreen != null ? mainScreen.ShipController : null;
-        string n = planet.PlanetName;
+        case 0: // Planet 1
+            return $"{n}: A molten hellscape. Surface temperatures exceed survivable limits, and the atmosphere is toxic to all known life.\n\n" +
+                   "Survey Status: Abandoned\n" +
+                   "Danger Level: EXTREME\n" +
+                   "RESTRICTED ACCESS. Landing permission denied.";
 
-        if (ship != null && planet == ship.HomePlanet)
-            return $"{n}: A robot manufacturing and testing cite for new technologies. \n" +
-            "Last Operational Unkown \n" +
-            "Danger Level: Medium";
-        if (planet.CanLand)
-            return $"{n}: once a factory world, now ruled by the rogue robots that built themselves out of its cities. " +
-                   "Scans show a working teleporter network leading to underground complexes.\n\n" +
-                   "The only world on the route cleared for landing. Expect resistance.";
+        case 1: // Planet 2
+            return $"{n}: A robot manufacturing and testing site for experimental technologies.\n\n" +
+                   "Last Operational: UNKNOWN\n" +
+                   "Danger Level: Medium\n" +
+                   "Landing clearance granted. Proceed with caution.";
 
-        // Restricted worlds: alternate between two stories so they don't all read the same.
-        int index = 0;
-        if (ship != null)
-            for (int i = 0, r = 0; i < ship.Planets.Count; i++)
-            {
-                PlanetOrbit p = ship.Planets[i];
-                if (p == null || p.CanLand || p == ship.HomePlanet) continue;
-                if (p == planet) { index = r; break; }
-                r++;
-            }
-        return index % 2 == 0
-            ? $"{n}: a frozen world wrapped in an old military quarantine. Every probe sent below the cloud layer has gone silent.\n\n" +
-              "Command has sealed it. RESTRICTED ACCESS until further notice."
-            : $"{n}: a molten world on the edge of the system. Something down there answers our signals in our own voice.\n\n" +
-              "Landing permission denied. RESTRICTED ACCESS.";
+        case 2: // Planet 3
+            return $"{n}: A world teeming with diverse life. Strange creatures inhabit every biome, and none have been catalogued.\n\n" +
+                   "Biohazard Status: Unconfirmed\n" +
+                   "Danger Level: Unknown\n" +
+                   "RESTRICTED ACCESS. Planet access barred until further notice.";
+
+        case 3: // Planet 4
+            return $"{n}: An icy world shrouded in ammonia-rich oceans. Long-range scans detect movement beneath the ice.\n\n" +
+                   "Surface Conditions: Lethal\n" +
+                   "Danger Level: High\n" +
+                   "RESTRICTED ACCESS. Landing permission denied.";
+
+        default:
+            return $"{n}: No data available.\n\n" +
+                   "Danger Level: Unknown\n" +
+                   "RESTRICTED ACCESS.";
     }
+}
 
     // After the ship has moved this frame, keep the auto panel on the monitor.
     private void LateUpdate()
