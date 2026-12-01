@@ -597,9 +597,9 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 98a9b6e62ebb99449871812f93c3b380, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::PlanetAxisSpin
-  degreesPerSecond: 10
+  degreesPerSecond: 1
   spinAxis: {x: 0, y: 1, z: 0}
-  axialTilt: 1
+  axialTilt: 10
 --- !u!1 &1190472740 stripped
 GameObject:
   m_CorrespondingSourceObject: {fileID: 919132149155446097, guid: 82f0c850d5e7dcf428fccc0dc7e5060e, type: 3}
