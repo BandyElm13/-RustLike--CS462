@@ -46,9 +46,15 @@ public class PlayerShooting : MonoBehaviour
     [Tooltip("How quickly the hand and zoom move in/out of aim.")]
     [SerializeField] private float aimSpeed = 12f;
 
+    [Header("First-person hands")]
+    [Tooltip("Plays the shoot animation and holds fire during powerup animations. Found on this object if empty.")]
+    [SerializeField] private FirstPersonHands hands;
+
     private FirstPersonController controller;
     private AudioSource shootAudio;
     private Vector3 handRestPosition;
+    private FirstPersonHand handDriver;
+    private Vector3 aimOffsetCurrent;
 
     private void Start()
     {
@@ -61,9 +67,18 @@ public class PlayerShooting : MonoBehaviour
         if (tracerPrefab == null)
             tracerPrefab = Resources.Load<BulletTracer>("Tracer");
 
+        if (hands == null) hands = GetComponent<FirstPersonHands>();
+
         if (handModel == null && playerCamera != null)
             handModel = playerCamera.transform.Find("Player-Hand");
-        if (handModel != null) handRestPosition = handModel.localPosition;
+        if (handModel == null && hands != null && hands.RightHand != null)
+            handModel = hands.RightHand.transform;
+        if (handModel != null)
+        {
+            handRestPosition = handModel.localPosition;
+            // A first-person hand positions itself (it also adds its insert offset), so feed it the aim offset instead.
+            handDriver = handModel.GetComponent<FirstPersonHand>();
+        }
 
         if (tracerPoint == null)
             tracerPoint = FindChildRecursive(handModel != null ? handModel : transform, "Muzzle");
@@ -83,14 +98,15 @@ public class PlayerShooting : MonoBehaviour
         // Aim down sights while right mouse is held.
         bool aiming = Input.GetMouseButton(1);
         if (controller != null) controller.IsAiming = aiming;
-        if (handModel != null)
-        {
-            Vector3 target = handRestPosition + (aiming ? aimHandOffset : Vector3.zero);
-            handModel.localPosition = Vector3.Lerp(handModel.localPosition, target, aimSpeed * Time.deltaTime);
-        }
+        aimOffsetCurrent = Vector3.Lerp(aimOffsetCurrent, aiming ? aimHandOffset : Vector3.zero, aimSpeed * Time.deltaTime);
+        if (handDriver != null)
+            handDriver.ExternalOffset = aimOffsetCurrent;
+        else if (handModel != null)
+            handModel.localPosition = handRestPosition + aimOffsetCurrent;
 
-        // Full auto: keep firing while left mouse is held.
-        if (Input.GetMouseButton(0))
+        // Full auto: keep firing while left mouse is held (not while the hands are grabbing or inserting a powerup).
+        bool handsBusy = hands != null && hands.IsBusy;
+        if (Input.GetMouseButton(0) && !handsBusy)
         {
             if (canShoot()) Shoot();
         }
@@ -113,6 +129,7 @@ public class PlayerShooting : MonoBehaviour
         energy -= energyCost;
         chargeBuffer = chargeDelay;
         PlayerStats.NotifyCombat(); // firing counts as combat (slows health regen)
+        if (hands != null) hands.PlayShoot();
 
         if (shootSound != null)
         {

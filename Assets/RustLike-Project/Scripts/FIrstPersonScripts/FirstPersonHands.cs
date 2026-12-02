@@ -1,0 +1,96 @@
+using UnityEngine;
+
+/// <summary>
+/// Coordinates the two first-person hands. Put it on the Player, next to FirstPersonController and PlayerShooting.
+///  - Idle / run: from FirstPersonController (run while moving on the ground and not aiming).
+///  - Shoot: PlayerShooting calls PlayShoot() on every shot.
+///  - Powerups: PlayGrab() for a pickup, PlayUse() to insert one (Gun_Insert and Def_Receive start together).
+///    No powerups exist yet, so the debug keys below trigger them.
+/// </summary>
+public class FirstPersonHands : MonoBehaviour
+{
+    [Tooltip("The gun hand. Found among the Player's children if left empty.")]
+    [SerializeField] private FirstPersonHand rightHand;
+    [Tooltip("The receiving hand. Found among the Player's children if left empty.")]
+    [SerializeField] private FirstPersonHand leftHand;
+    [Tooltip("Only play the run animation while sprinting (otherwise any movement on the ground counts).")]
+    [SerializeField] private bool runOnlyWhenSprinting = false;
+
+    [Header("Debug (until powerups exist)")]
+    [SerializeField] private bool enableDebugKeys = true;
+    [SerializeField] private KeyCode debugGrabKey = KeyCode.G;
+    [SerializeField] private KeyCode debugUseKey = KeyCode.F;
+
+    private FirstPersonController controller;
+
+    public FirstPersonHand RightHand => rightHand;
+    public FirstPersonHand LeftHand => leftHand;
+
+    /// <summary>True while a grab/insert/receive is playing. PlayerShooting holds fire during it.</summary>
+    public bool IsBusy =>
+        (rightHand != null && rightHand.IsPlayingPowerupAction) ||
+        (leftHand != null && leftHand.IsPlayingPowerupAction);
+
+    private void Awake()
+    {
+        controller = GetComponent<FirstPersonController>();
+
+        if (rightHand == null || leftHand == null)
+        {
+            foreach (FirstPersonHand hand in GetComponentsInChildren<FirstPersonHand>(true))
+            {
+                if (hand.HandSide == FirstPersonHand.Side.Right && rightHand == null) rightHand = hand;
+                else if (hand.HandSide == FirstPersonHand.Side.Left && leftHand == null) leftHand = hand;
+            }
+        }
+
+        if (rightHand == null) Debug.LogWarning("FirstPersonHands: no right hand (FirstPersonHand, Side = Right) found.", this);
+        if (leftHand == null) Debug.LogWarning("FirstPersonHands: no left hand (FirstPersonHand, Side = Left) found.", this);
+    }
+
+    private void Update()
+    {
+        bool running = false;
+        if (controller != null)
+        {
+            bool moving = runOnlyWhenSprinting ? controller.IsSprinting && controller.IsMoving : controller.IsMoving;
+            running = moving && controller.IsGrounded && !controller.IsAiming;
+        }
+        if (rightHand != null) rightHand.SetRunning(running);
+        if (leftHand != null) leftHand.SetRunning(running);
+
+        if (enableDebugKeys)
+        {
+            if (Input.GetKeyDown(debugGrabKey)) PlayGrab();
+            if (Input.GetKeyDown(debugUseKey)) PlayUse();
+        }
+    }
+
+    /// <summary>Finger-gun shot on the right hand.</summary>
+    public void PlayShoot()
+    {
+        if (rightHand != null) rightHand.PlayShoot();
+    }
+
+    /// <summary>Pick up a powerup: the right hand grabs a USB. Returns false if the hands are busy.</summary>
+    public bool PlayGrab()
+    {
+        if (IsBusy || rightHand == null) return false;
+        return rightHand.PlayGrab();
+    }
+
+    /// <summary>Use a powerup: the right hand inserts the USB while the left arm receives it. Returns false if busy.</summary>
+    public bool PlayUse()
+    {
+        if (IsBusy || rightHand == null || leftHand == null) return false;
+        rightHand.PlayInsert(leftHand.StackCount); // count before this insert's OnReceiveSwap adds one
+        leftHand.PlayReceive();
+        return true;
+    }
+
+    /// <summary>Clear the USBs stacked on the left arm.</summary>
+    public void ResetStack()
+    {
+        if (leftHand != null) leftHand.ResetStack();
+    }
+}
