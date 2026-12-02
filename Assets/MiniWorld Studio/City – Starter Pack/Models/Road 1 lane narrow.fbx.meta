@@ -1,7 +1,14 @@
 fileFormatVersion: 2
 guid: 228dbdd4a54855140894ff926d193a5c
+AssetOrigin:
+  serializedVersion: 1
+  productId: 380946
+  packageName: Low Poly City Starter Pack - Mini World Studio
+  packageVersion: 1.0
+  assetPath: "Assets/MiniWorld Studio/City \u2013 Starter Pack/Models/Road 1 lane narrow.fbx"
+  uploadId: 936688
 ModelImporter:
-  serializedVersion: 22200
+  serializedVersion: 24600
   internalIDToNameTable: []
   externalObjects: {}
   materials:
@@ -9,6 +16,7 @@ ModelImporter:
     materialName: 0
     materialSearch: 1
     materialLocation: 1
+    searchTexturesGlobally: 1
   animations:
     legacyGenerateAnimations: 4
     bakeSimulation: 0
@@ -38,6 +46,8 @@ ModelImporter:
     addColliders: 0
     useSRGBMaterialColor: 1
     sortHierarchyByName: 1
+    preBakeConvexCollisionMesh: 0
+    preBakeTriangleCollisionMesh: 1
     importPhysicalCameras: 1
     importVisibility: 1
     importBlendShapes: 1
@@ -56,6 +66,11 @@ ModelImporter:
     maxBonesPerVertex: 4
     minBoneWeight: 0.001
     optimizeBones: 1
+    generateMeshLods: 0
+    meshLodGenerationFlags: 0
+    maximumMeshLod: -1
+    importUVs: -1
+    importVertexColors: 1
     meshOptimizationFlags: -1
     indexFormat: 0
     secondaryUVAngleDistortion: 8
@@ -75,6 +90,7 @@ ModelImporter:
     legacyComputeAllNormalsFromSmoothingGroupsWhenMeshHasBlendShapes: 0
     blendShapeNormalImportMode: 1
     normalSmoothingSource: 0
+    calculateBlendshapeNormalsDeltaFromImportedNormals: 1
   referencedClips: []
   importAnimation: 1
   humanDescription:
@@ -105,10 +121,3 @@ ModelImporter:
   userData: 
   assetBundleName: 
   assetBundleVariant: 
-AssetOrigin:
-  serializedVersion: 1
-  productId: 380946
-  packageName: Low Poly City Starter Pack - Mini World Studio
-  packageVersion: 1.0
-  assetPath: "Assets/MiniWorld Studio/City \u2013 Starter Pack/Models/Road 1 lane narrow.fbx"
-  uploadId: 936688
