@@ -14,6 +14,7 @@ GameObject:
   - component: {fileID: 801566012328917943}
   - component: {fileID: 4651531008057125495}
   - component: {fileID: 7256730212954213953}
+  - component: {fileID: -4527272113417724732}
   m_Layer: 0
   m_Name: Gun-Robot-Enemy
   m_TagString: Untagged
@@ -158,6 +159,136 @@ MonoBehaviour:
   useWorldGravity: 0
   alignToSurface: 1
   alignSpeed: 50
+--- !u!114 &-4527272113417724732
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 5453247290049859437}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: f3e74bc2843d7024fa8bb636ee5cf1f8, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::EnemyProceduralAnimator
+  profile: 0
+  flipFacing: 0
+  visual: {fileID: 0}
+  useBoneMotion: 1
+  useSparks: 1
+  sparkColor: {r: 1, g: 0.62, b: 0.15, a: 1}
+  gunTuning:
+    stepLength: 0.8
+    bobLift: 0.022
+    thudKick: 4.8
+    squashKick: 5
+    legSwing: 30
+    kneeBend: 36
+    legQuantize: 6
+    waddle: 5
+    torsoTwist: 4
+    lean: 11
+    chaseLeanMultiplier: 1.35
+    startKick: 540
+    stopKick: 600
+    servoFrequency: 9
+    servoDamping: 0.45
+    headFrequency: 15
+    headQuantize: 10
+    scanInterval: {x: 0.4, y: 1.3}
+    scanYaw: 65
+    scanPitch: 12
+    twitchInterval: {x: 0.25, y: 0.9}
+    twitchKick: 800
+    humAmount: 0.0025
+    humFrequency: 22
+    lockMaxYaw: 75
+    lockOnKick: 3.5
+    lockOnSpineKick: 400
+    windupCrouch: 0.03
+    windupLean: 6
+    windupSpine: 8
+    aimedWeight: 0.5
+    maxWindupTime: 1.6
+    shotKick: 6.4
+    shotPitchKick: 600
+    lungeKick: 9
+    lungePitchKick: 900
+    hitKick: 7.5
+    hitTiltKick: 800
+    hitGlitchTime: 0.22
+    glitchPosition: 0.012
+    glitchRotation: 3
+    glitchRate: 28
+    bootTime: 0.55
+    bootSag: 0.07
+    deathGlitchTime: 0.3
+    deathSagTime: 0.3
+    deathCollapseTime: 0.5
+    deathTipAngle: 80
+    deathSteps: 5
+    deathSink: 0.12
+    deathSagDrop: 0.06
+    hitSparks: 5
+    deathSparks: 8
+    sparkSize: 0.025
+    sparkSpeed: 1.1
+  swordTuning:
+    stepLength: 0.55
+    bobLift: 0.016
+    thudKick: 5.5
+    squashKick: 6.3
+    legSwing: 20
+    kneeBend: 24
+    legQuantize: 5
+    waddle: 3.5
+    torsoTwist: 3
+    lean: 5
+    chaseLeanMultiplier: 1.25
+    startKick: 300
+    stopKick: 380
+    servoFrequency: 6.5
+    servoDamping: 0.5
+    headFrequency: 9
+    headQuantize: 15
+    scanInterval: {x: 1.4, y: 3.6}
+    scanYaw: 40
+    scanPitch: 6
+    twitchInterval: {x: 0.8, y: 2.2}
+    twitchKick: 400
+    humAmount: 0.0015
+    humFrequency: 14
+    lockMaxYaw: 55
+    lockOnKick: 2
+    lockOnSpineKick: 250
+    windupCrouch: 0.05
+    windupLean: -10
+    windupSpine: -10
+    aimedWeight: 0
+    maxWindupTime: 1.6
+    shotKick: 6.4
+    shotPitchKick: 600
+    lungeKick: 9
+    lungePitchKick: 900
+    hitKick: 4.5
+    hitTiltKick: 520
+    hitGlitchTime: 0.18
+    glitchPosition: 0.008
+    glitchRotation: 2
+    glitchRate: 22
+    bootTime: 0.8
+    bootSag: 0.05
+    deathGlitchTime: 0.4
+    deathSagTime: 0.45
+    deathCollapseTime: 0.8
+    deathTipAngle: 75
+    deathSteps: 4
+    deathSink: 0.1
+    deathSagDrop: 0.05
+    hitSparks: 4
+    deathSparks: 12
+    sparkSize: 0.02
+    sparkSpeed: 0.9
 --- !u!1 &7132763994375331172
 GameObject:
   m_ObjectHideFlags: 0

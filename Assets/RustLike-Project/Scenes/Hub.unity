@@ -119,6 +119,11 @@ NavMeshSettings:
     debug:
       m_Flags: 0
   m_NavMeshData: {fileID: 0}
+--- !u!4 &40851391 stripped
+Transform:
+  m_CorrespondingSourceObject: {fileID: 4990442674172945404, guid: 82f0c850d5e7dcf428fccc0dc7e5060e, type: 3}
+  m_PrefabInstance: {fileID: 1889538342}
+  m_PrefabAsset: {fileID: 0}
 --- !u!1 &159251526 stripped
 GameObject:
   m_CorrespondingSourceObject: {fileID: -8095797547511449998, guid: 82f0c850d5e7dcf428fccc0dc7e5060e, type: 3}
@@ -136,6 +141,13 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 31cd0533d2a67e04e9548e92202e256b, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::Screen3Script
+  mainScreen: {fileID: 0}
+  screenText: {fileID: 0}
+  font: {fileID: 0}
+  viewPoint: {fileID: 0}
+  distanceUnit: Mm
+  refreshInterval: 0.25
+  planetInfo: []
 --- !u!114 &159251532
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -155,6 +167,11 @@ MonoBehaviour:
   distanceUnit: Mm
   refreshInterval: 0.25
   planetInfo: []
+--- !u!4 &227575198 stripped
+Transform:
+  m_CorrespondingSourceObject: {fileID: -9201560969179595052, guid: 82f0c850d5e7dcf428fccc0dc7e5060e, type: 3}
+  m_PrefabInstance: {fileID: 1889538342}
+  m_PrefabAsset: {fileID: 0}
 --- !u!1 &278636051
 GameObject:
   m_ObjectHideFlags: 0
@@ -248,6 +265,16 @@ Transform:
   m_Children: []
   m_Father: {fileID: 1889538343}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!4 &612737986 stripped
+Transform:
+  m_CorrespondingSourceObject: {fileID: -6664249801934354774, guid: 82f0c850d5e7dcf428fccc0dc7e5060e, type: 3}
+  m_PrefabInstance: {fileID: 1889538342}
+  m_PrefabAsset: {fileID: 0}
+--- !u!4 &713814173 stripped
+Transform:
+  m_CorrespondingSourceObject: {fileID: 5856315120976314401, guid: 82f0c850d5e7dcf428fccc0dc7e5060e, type: 3}
+  m_PrefabInstance: {fileID: 1889538342}
+  m_PrefabAsset: {fileID: 0}
 --- !u!1001 &738661269
 PrefabInstance:
   m_ObjectHideFlags: 0
@@ -322,6 +349,9 @@ PrefabInstance:
     - targetCorrespondingSourceObject: {fileID: 214945778543376824, guid: d2a2647e62d15d24f90d3fb6f9faf41b, type: 3}
       insertIndex: -1
       addedObject: {fileID: 738661271}
+    - targetCorrespondingSourceObject: {fileID: 214945778543376824, guid: d2a2647e62d15d24f90d3fb6f9faf41b, type: 3}
+      insertIndex: -1
+      addedObject: {fileID: 738661273}
   m_SourcePrefab: {fileID: 100100000, guid: d2a2647e62d15d24f90d3fb6f9faf41b, type: 3}
 --- !u!1 &738661270 stripped
 GameObject:
@@ -364,6 +394,149 @@ MonoBehaviour:
   degreesPerSecond: 1
   spinAxis: {x: 0, y: 1, z: 0}
   axialTilt: 24
+--- !u!114 &738661273
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 738661270}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 2a9cb101759d28c499ba8144af4d6d92, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::PlanetMod
+  preset: 0
+  planet: {fileID: 0}
+  sun: {fileID: 0}
+  enableAll: 1
+  seed: 1301
+  radiusOverride: 0
+  snapToColliders: 1
+  effectsRadii: 40
+  audioFullRadii: 5
+  audioSilentRadii: 9
+  city:
+    enabled: 1
+    lightCount: 316
+    cityCount: 6
+    cityRadius: 0.11
+    lightSize: 0.0045
+    outpostFraction: 0.12
+    maxLatitude: 68
+    warmColor: {r: 1, g: 0.62, b: 0.25, a: 1}
+    coolColor: {r: 0.45, g: 0.8, b: 1, a: 1}
+    coolFraction: 0.25
+    brightness: 1.3
+    flickerAmount: 0.35
+    failureInterval: {x: 8, y: 40}
+    deadTime: {x: 3, y: 18}
+    blackoutInterval: {x: 25, y: 60}
+    blackoutDuration: {x: 6, y: 14}
+    blackoutRecoverSeconds: 8
+    daySideVisibility: 0.12
+    updatesPerSecond: 15
+  beacons:
+    enabled: 1
+    beaconCount: 5
+    beaconColor: {r: 1, g: 0.12, b: 0.08, a: 1}
+    beaconSize: 0.022
+    blinkPeriod: {x: 2.2, y: 4.2}
+    idleGlow: 0.05
+    searchlight: 1
+    sweepDegreesPerSecond: 28
+    beamElevation: -1
+    towerHeight: 0.035
+    beamMaxLength: 0.45
+    beamSpread: 0.1
+    beamColor: {r: 1, g: 0.93, b: 0.7, a: 1}
+    beamOpacity: 0.22
+    poolSize: 0.05
+    realLight: 1
+    lightStrength: 2
+  storms:
+    enabled: 1
+    stormCells: 3
+    cellRadius: 0.25
+    flashInterval: {x: 1.5, y: 6}
+    cloudHeight: 0.09
+    flashColor: {r: 0.7, g: 0.82, b: 1, a: 1}
+    bolts: 1
+    boltWidth: 0.004
+    cloudFlash: 1
+    cloudFlashSize: 0.22
+    visibleSideBias: 0.8
+    realLight: 1
+    lightStrength: 3
+    thunder: 1
+    thunderVolume: 0.55
+    thunderDelay: {x: 0.15, y: 0.9}
+  haze:
+    enabled: 1
+    layers: 2
+    heights: {x: 0.035, y: 0.07}
+    color: {r: 0.45, g: 0.65, b: 0.18, a: 1}
+    opacity: 0.5
+    coverage: 0.5
+    extraSpin: 0.8
+    nightBrightness: 0.763
+  smoke:
+    enabled: 1
+    plumeCount: 12
+    height: 0.12
+    thickness: 0.012
+    lifetime: 11
+    rate: 7
+    wind: 0.0035
+    baseColor: {r: 0.22, g: 0.17, b: 0.13, a: 1}
+    topColor: {r: 0.4, g: 0.4, b: 0.42, a: 1}
+    opacity: 0.55
+  debris:
+    enabled: 1
+    count: 30
+    orbitRadii: {x: 1.22, y: 1.9}
+    size: {x: 0.012, y: 0.04}
+    orbitSpeed: {x: 0.25, y: 1.1}
+    tumbleSpeed: {x: 4, y: 28}
+    blinkFraction: 0.4
+    blinkSize: 0.014
+    blinkColorA: {r: 1, g: 0.15, b: 0.1, a: 1}
+    blinkColorB: {r: 0.3, g: 1, b: 0.45, a: 1}
+    blinkColorC: {r: 1, g: 1, b: 1, a: 1}
+    metalA: {r: 0.34, g: 0.35, b: 0.38, a: 1}
+    metalB: {r: 0.45, g: 0.28, b: 0.18, a: 1}
+    metalC: {r: 0.22, g: 0.24, b: 0.27, a: 1}
+    shapeWeights: {x: 1, y: 1, z: 1.2, w: 1}
+  meteors:
+    enabled: 1
+    interval: {x: 5, y: 12}
+    fallTime: {x: 0.9, y: 1.6}
+    streakLength: 0.22
+    streakWidth: 0.005
+    streakColor: {r: 1, g: 0.78, b: 0.45, a: 1}
+    flashSize: 0.07
+    flashSeconds: 0.4
+    craterSize: {x: 0.018, y: 0.034}
+    craterFadeSeconds: 45
+    maxCraters: 6
+    craterColor: {r: 1, g: 0.38, b: 0.08, a: 1}
+    sparks: 22
+    visibleSideBias: 0.8
+    realLight: 1
+    lightStrength: 2
+  aurora:
+    enabled: 1
+    northPole: 1
+    southPole: 1
+    latitude: 68
+    heights: {x: 0.02, y: 0.115}
+    lowColor: {r: 0.25, g: 1, b: 0.45, a: 1}
+    highColor: {r: 0.65, g: 0.25, b: 1, a: 1}
+    brightness: 0.9
+    rippleSpeed: 0.6
+    wobble: 3
+    daySideVisibility: 0.35
+    updatesPerSecond: 20
 --- !u!1001 &827105888
 PrefabInstance:
   m_ObjectHideFlags: 0
@@ -458,6 +631,9 @@ PrefabInstance:
     - targetCorrespondingSourceObject: {fileID: 919132149155446097, guid: 035983078ae07c340a61ae533d060175, type: 3}
       insertIndex: -1
       addedObject: {fileID: 1002603400}
+    - targetCorrespondingSourceObject: {fileID: 919132149155446097, guid: 035983078ae07c340a61ae533d060175, type: 3}
+      insertIndex: -1
+      addedObject: {fileID: 1002603403}
   m_SourcePrefab: {fileID: 100100000, guid: 035983078ae07c340a61ae533d060175, type: 3}
 --- !u!1001 &854571330
 PrefabInstance:
@@ -557,7 +733,7 @@ Transform:
   m_GameObject: {fileID: 860424958}
   serializedVersion: 2
   m_LocalRotation: {x: -0, y: 0.9659259, z: -0, w: 0.25881904}
-  m_LocalPosition: {x: 3.5071423, y: 47.46753, z: -4.394532}
+  m_LocalPosition: {x: 2.78, y: 47.46753, z: -3.62}
   m_LocalScale: {x: 1.4285713, y: 1.4285713, z: 1.4285713}
   m_ConstrainProportionsScale: 0
   m_Children: []
@@ -604,6 +780,149 @@ MonoBehaviour:
   degreesPerSecond: 1
   spinAxis: {x: 0, y: 1, z: 0}
   axialTilt: 10
+--- !u!114 &1002603403
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1002603398}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 2a9cb101759d28c499ba8144af4d6d92, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::PlanetMod
+  preset: 0
+  planet: {fileID: 0}
+  sun: {fileID: 0}
+  enableAll: 1
+  seed: 1301
+  radiusOverride: 0
+  snapToColliders: 1
+  effectsRadii: 40
+  audioFullRadii: 5
+  audioSilentRadii: 9
+  city:
+    enabled: 0
+    lightCount: 520
+    cityCount: 10
+    cityRadius: 0.11
+    lightSize: 0.0045
+    outpostFraction: 0.12
+    maxLatitude: 68
+    warmColor: {r: 1, g: 0.62, b: 0.25, a: 1}
+    coolColor: {r: 0.45, g: 0.8, b: 1, a: 1}
+    coolFraction: 0.25
+    brightness: 1.3
+    flickerAmount: 0.35
+    failureInterval: {x: 8, y: 40}
+    deadTime: {x: 3, y: 18}
+    blackoutInterval: {x: 25, y: 60}
+    blackoutDuration: {x: 6, y: 14}
+    blackoutRecoverSeconds: 8
+    daySideVisibility: 0.12
+    updatesPerSecond: 15
+  beacons:
+    enabled: 0
+    beaconCount: 5
+    beaconColor: {r: 1, g: 0.12, b: 0.08, a: 1}
+    beaconSize: 0.022
+    blinkPeriod: {x: 2.2, y: 4.2}
+    idleGlow: 0.05
+    searchlight: 1
+    sweepDegreesPerSecond: 28
+    beamElevation: -1
+    towerHeight: 0.035
+    beamMaxLength: 0.45
+    beamSpread: 0.1
+    beamColor: {r: 1, g: 0.93, b: 0.7, a: 1}
+    beamOpacity: 0.22
+    poolSize: 0.05
+    realLight: 1
+    lightStrength: 2
+  storms:
+    enabled: 1
+    stormCells: 8
+    cellRadius: 0.25
+    flashInterval: {x: 1.5, y: 6}
+    cloudHeight: 0.09
+    flashColor: {r: 0.6698113, g: 0.14899951, b: 0.0031594948, a: 1}
+    bolts: 1
+    boltWidth: 0.004
+    cloudFlash: 1
+    cloudFlashSize: 0.22
+    visibleSideBias: 0.8
+    realLight: 1
+    lightStrength: 3
+    thunder: 1
+    thunderVolume: 0.55
+    thunderDelay: {x: 0.15, y: 0.9}
+  haze:
+    enabled: 1
+    layers: 2
+    heights: {x: 0.035, y: 0.07}
+    color: {r: 0.38679248, g: 0.18964198, b: 0, a: 1}
+    opacity: 0.5
+    coverage: 0.5
+    extraSpin: 0.8
+    nightBrightness: 0.25
+  smoke:
+    enabled: 1
+    plumeCount: 6
+    height: 0.12
+    thickness: 0.012
+    lifetime: 11
+    rate: 7
+    wind: 0.0035
+    baseColor: {r: 0.22, g: 0.17, b: 0.13, a: 1}
+    topColor: {r: 0.4, g: 0.4, b: 0.42, a: 1}
+    opacity: 0.55
+  debris:
+    enabled: 1
+    count: 14
+    orbitRadii: {x: 1.22, y: 1.9}
+    size: {x: 0.012, y: 0.04}
+    orbitSpeed: {x: 0.25, y: 1.1}
+    tumbleSpeed: {x: 4, y: 28}
+    blinkFraction: 0.4
+    blinkSize: 0.014
+    blinkColorA: {r: 1, g: 0.15, b: 0.1, a: 1}
+    blinkColorB: {r: 0.3, g: 1, b: 0.45, a: 1}
+    blinkColorC: {r: 1, g: 1, b: 1, a: 1}
+    metalA: {r: 0.34, g: 0.35, b: 0.38, a: 1}
+    metalB: {r: 0.45, g: 0.28, b: 0.18, a: 1}
+    metalC: {r: 0.22, g: 0.24, b: 0.27, a: 1}
+    shapeWeights: {x: 1, y: 1, z: 1.2, w: 1}
+  meteors:
+    enabled: 1
+    interval: {x: 5, y: 12}
+    fallTime: {x: 0.9, y: 1.6}
+    streakLength: 0.14
+    streakWidth: 0.005
+    streakColor: {r: 1, g: 0.78, b: 0.45, a: 1}
+    flashSize: 0.07
+    flashSeconds: 0.4
+    craterSize: {x: 0.018, y: 0.034}
+    craterFadeSeconds: 45
+    maxCraters: 6
+    craterColor: {r: 1, g: 0.38, b: 0.08, a: 1}
+    sparks: 22
+    visibleSideBias: 0.8
+    realLight: 1
+    lightStrength: 2
+  aurora:
+    enabled: 0
+    northPole: 1
+    southPole: 1
+    latitude: 68
+    heights: {x: 0.02, y: 0.115}
+    lowColor: {r: 0.25, g: 1, b: 0.45, a: 1}
+    highColor: {r: 0.65, g: 0.25, b: 1, a: 1}
+    brightness: 0.9
+    rippleSpeed: 0.6
+    wobble: 3
+    daySideVisibility: 0.35
+    updatesPerSecond: 20
 --- !u!1 &1190472740 stripped
 GameObject:
   m_CorrespondingSourceObject: {fileID: 919132149155446097, guid: 82f0c850d5e7dcf428fccc0dc7e5060e, type: 3}
@@ -613,6 +932,11 @@ GameObject:
 Transform:
   m_CorrespondingSourceObject: {fileID: 8413092851601441755, guid: 89b6cb96ee51fa540baa45f7f2623e73, type: 3}
   m_PrefabInstance: {fileID: 854571330}
+  m_PrefabAsset: {fileID: 0}
+--- !u!4 &1377931202 stripped
+Transform:
+  m_CorrespondingSourceObject: {fileID: 170778802311746723, guid: 82f0c850d5e7dcf428fccc0dc7e5060e, type: 3}
+  m_PrefabInstance: {fileID: 1889538342}
   m_PrefabAsset: {fileID: 0}
 --- !u!1 &1668882085 stripped
 GameObject:
@@ -631,6 +955,11 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 076398086b0ae694fa8b481f6070b5c4, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::Screen2Script
+  mainScreen: {fileID: 0}
+  screenText: {fileID: 0}
+  font: {fileID: 0}
+  viewPoint: {fileID: 0}
+  loreEntries: []
 --- !u!114 &1668882091
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -670,31 +999,31 @@ PrefabInstance:
       objectReference: {fileID: 0}
     - target: {fileID: -8679921383154817045, guid: 633a26da02584034ab0612d3f2eafda2, type: 3}
       propertyPath: m_LocalPosition.x
-      value: -40000
+      value: -39853.105
       objectReference: {fileID: 0}
     - target: {fileID: -8679921383154817045, guid: 633a26da02584034ab0612d3f2eafda2, type: 3}
       propertyPath: m_LocalPosition.y
-      value: 0
+      value: 153.59496
       objectReference: {fileID: 0}
     - target: {fileID: -8679921383154817045, guid: 633a26da02584034ab0612d3f2eafda2, type: 3}
       propertyPath: m_LocalPosition.z
-      value: 0
+      value: -234.39548
       objectReference: {fileID: 0}
     - target: {fileID: -8679921383154817045, guid: 633a26da02584034ab0612d3f2eafda2, type: 3}
       propertyPath: m_LocalRotation.w
-      value: 1
+      value: 0.82518786
       objectReference: {fileID: 0}
     - target: {fileID: -8679921383154817045, guid: 633a26da02584034ab0612d3f2eafda2, type: 3}
       propertyPath: m_LocalRotation.x
-      value: 0
+      value: 0.17447324
       objectReference: {fileID: 0}
     - target: {fileID: -8679921383154817045, guid: 633a26da02584034ab0612d3f2eafda2, type: 3}
       propertyPath: m_LocalRotation.y
-      value: 0
+      value: 0.39267835
       objectReference: {fileID: 0}
     - target: {fileID: -8679921383154817045, guid: 633a26da02584034ab0612d3f2eafda2, type: 3}
       propertyPath: m_LocalRotation.z
-      value: 0
+      value: 0.366644
       objectReference: {fileID: 0}
     - target: {fileID: -8679921383154817045, guid: 633a26da02584034ab0612d3f2eafda2, type: 3}
       propertyPath: m_LocalEulerAnglesHint.x
@@ -702,11 +1031,11 @@ PrefabInstance:
       objectReference: {fileID: 0}
     - target: {fileID: -8679921383154817045, guid: 633a26da02584034ab0612d3f2eafda2, type: 3}
       propertyPath: m_LocalEulerAnglesHint.y
-      value: 0
+      value: 50.896
       objectReference: {fileID: 0}
     - target: {fileID: -8679921383154817045, guid: 633a26da02584034ab0612d3f2eafda2, type: 3}
       propertyPath: m_LocalEulerAnglesHint.z
-      value: 0
+      value: 47.913
       objectReference: {fileID: 0}
     - target: {fileID: -8679921383154817045, guid: 633a26da02584034ab0612d3f2eafda2, type: 3}
       propertyPath: m_ConstrainProportionsScale
@@ -726,6 +1055,9 @@ PrefabInstance:
     - targetCorrespondingSourceObject: {fileID: 919132149155446097, guid: 633a26da02584034ab0612d3f2eafda2, type: 3}
       insertIndex: -1
       addedObject: {fileID: 1710235047}
+    - targetCorrespondingSourceObject: {fileID: 919132149155446097, guid: 633a26da02584034ab0612d3f2eafda2, type: 3}
+      insertIndex: -1
+      addedObject: {fileID: 1710235050}
   m_SourcePrefab: {fileID: 100100000, guid: 633a26da02584034ab0612d3f2eafda2, type: 3}
 --- !u!1 &1710235046 stripped
 GameObject:
@@ -768,6 +1100,154 @@ MonoBehaviour:
   orbitRadiusOverride: 0
   shipOrbitDistance: 0
   surfaceRadius: 0
+--- !u!114 &1710235050
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1710235046}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 2a9cb101759d28c499ba8144af4d6d92, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::PlanetMod
+  preset: 1
+  planet: {fileID: 0}
+  sun: {fileID: 0}
+  enableAll: 1
+  seed: 1301
+  radiusOverride: 0
+  snapToColliders: 1
+  effectsRadii: 40
+  audioFullRadii: 5
+  audioSilentRadii: 9
+  city:
+    enabled: 0
+    lightCount: 520
+    cityCount: 10
+    cityRadius: 0.11
+    lightSize: 0.0045
+    outpostFraction: 0.12
+    maxLatitude: 68
+    warmColor: {r: 1, g: 0.62, b: 0.25, a: 1}
+    coolColor: {r: 0.45, g: 0.8, b: 1, a: 1}
+    coolFraction: 0.25
+    brightness: 1.3
+    flickerAmount: 0.35
+    failureInterval: {x: 8, y: 40}
+    deadTime: {x: 3, y: 18}
+    blackoutInterval: {x: 25, y: 60}
+    blackoutDuration: {x: 6, y: 14}
+    blackoutRecoverSeconds: 8
+    daySideVisibility: 0.12
+    updatesPerSecond: 15
+  beacons:
+    enabled: 0
+    beaconCount: 5
+    beaconColor: {r: 1, g: 0.12, b: 0.08, a: 1}
+    beaconSize: 0.022
+    blinkPeriod: {x: 2.2, y: 4.2}
+    idleGlow: 0.05
+    searchlight: 1
+    sweepDegreesPerSecond: 28
+    beamElevation: -1
+    towerHeight: 0.035
+    beamMaxLength: 0.45
+    beamSpread: 0.1
+    beamColor: {r: 1, g: 0.93, b: 0.7, a: 1}
+    beamOpacity: 0.22
+    poolSize: 0.05
+    realLight: 1
+    lightStrength: 2
+  storms:
+    enabled: 1
+    stormCells: 2
+    cellRadius: 0.25
+    flashInterval: {x: 1.5, y: 6}
+    cloudHeight: 0.09
+    flashColor: {r: 0.7, g: 0.82, b: 1, a: 1}
+    bolts: 1
+    boltWidth: 0.004
+    cloudFlash: 1
+    cloudFlashSize: 0.22
+    visibleSideBias: 0.8
+    realLight: 1
+    lightStrength: 3
+    thunder: 1
+    thunderVolume: 0.55
+    thunderDelay: {x: 0.15, y: 0.9}
+  haze:
+    enabled: 1
+    layers: 2
+    heights: {x: 0.035, y: 0.07}
+    color: {r: 0.17540048, g: 0.3018868, b: 0.0042719753, a: 1}
+    opacity: 0.5
+    coverage: 0.5
+    extraSpin: 0.8
+    nightBrightness: 0.25
+  smoke:
+    enabled: 1
+    plumeCount: 6
+    height: 0.12
+    thickness: 0.012
+    lifetime: 11
+    rate: 7
+    wind: 0.0035
+    baseColor: {r: 0.22, g: 0.17, b: 0.13, a: 1}
+    topColor: {r: 0.4, g: 0.4, b: 0.42, a: 1}
+    opacity: 0.55
+  debris:
+    enabled: 0
+    count: 14
+    orbitRadii: {x: 1.22, y: 1.9}
+    size: {x: 0.012, y: 0.04}
+    orbitSpeed: {x: 0.25, y: 1.1}
+    tumbleSpeed: {x: 4, y: 28}
+    blinkFraction: 0.4
+    blinkSize: 0.014
+    blinkColorA: {r: 1, g: 0.15, b: 0.1, a: 1}
+    blinkColorB: {r: 0.3, g: 1, b: 0.45, a: 1}
+    blinkColorC: {r: 1, g: 1, b: 1, a: 1}
+    metalA: {r: 0.34, g: 0.35, b: 0.38, a: 1}
+    metalB: {r: 0.45, g: 0.28, b: 0.18, a: 1}
+    metalC: {r: 0.22, g: 0.24, b: 0.27, a: 1}
+    shapeWeights: {x: 1, y: 1, z: 1.2, w: 1}
+  meteors:
+    enabled: 1
+    interval: {x: 5, y: 12}
+    fallTime: {x: 0.9, y: 1.6}
+    streakLength: 0.14
+    streakWidth: 0.005
+    streakColor: {r: 1, g: 0.78, b: 0.45, a: 1}
+    flashSize: 0.07
+    flashSeconds: 0.4
+    craterSize: {x: 0.018, y: 0.034}
+    craterFadeSeconds: 45
+    maxCraters: 6
+    craterColor: {r: 1, g: 0.38, b: 0.08, a: 1}
+    sparks: 22
+    visibleSideBias: 0.8
+    realLight: 1
+    lightStrength: 2
+  aurora:
+    enabled: 1
+    northPole: 1
+    southPole: 1
+    latitude: 68.8
+    heights: {x: 0.02, y: 0.115}
+    lowColor: {r: 0.25, g: 1, b: 0.45, a: 1}
+    highColor: {r: 0.65, g: 0.25, b: 1, a: 1}
+    brightness: 0.9
+    rippleSpeed: 0.6
+    wobble: 3
+    daySideVisibility: 0.665
+    updatesPerSecond: 20
+--- !u!4 &1778826508 stripped
+Transform:
+  m_CorrespondingSourceObject: {fileID: 350827100732685362, guid: 82f0c850d5e7dcf428fccc0dc7e5060e, type: 3}
+  m_PrefabInstance: {fileID: 1889538342}
+  m_PrefabAsset: {fileID: 0}
 --- !u!1 &1816924763
 GameObject:
   m_ObjectHideFlags: 0
@@ -963,7 +1443,11 @@ PrefabInstance:
       objectReference: {fileID: 0}
     - target: {fileID: -8634971656262275435, guid: 82f0c850d5e7dcf428fccc0dc7e5060e, type: 3}
       propertyPath: m_LocalPosition.x
-      value: -0.04
+      value: -0.01
+      objectReference: {fileID: 0}
+    - target: {fileID: -8634971656262275435, guid: 82f0c850d5e7dcf428fccc0dc7e5060e, type: 3}
+      propertyPath: m_LocalPosition.z
+      value: 0
       objectReference: {fileID: 0}
     - target: {fileID: -4380270585982129382, guid: 82f0c850d5e7dcf428fccc0dc7e5060e, type: 3}
       propertyPath: m_LocalRotation.w
@@ -1044,6 +1528,9 @@ PrefabInstance:
     - targetCorrespondingSourceObject: {fileID: 919132149155446097, guid: 82f0c850d5e7dcf428fccc0dc7e5060e, type: 3}
       insertIndex: -1
       addedObject: {fileID: 1889538344}
+    - targetCorrespondingSourceObject: {fileID: 919132149155446097, guid: 82f0c850d5e7dcf428fccc0dc7e5060e, type: 3}
+      insertIndex: -1
+      addedObject: {fileID: 1889538345}
     - targetCorrespondingSourceObject: {fileID: -1346437154415464734, guid: 82f0c850d5e7dcf428fccc0dc7e5060e, type: 3}
       insertIndex: -1
       addedObject: {fileID: 333021915}
@@ -1109,6 +1596,58 @@ MonoBehaviour:
   chaseDistance: 0
   chaseHeight: 0.35
   cameraBlendSeconds: 1.25
+--- !u!114 &1889538345
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1190472740}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 9be80d254704f4f45998ad9429999968, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::ShipThrusterFX
+  ship: {fileID: 0}
+  nozzles:
+  - {fileID: 713814173}
+  - {fileID: 1377931202}
+  - {fileID: 227575198}
+  - {fileID: 612737986}
+  - {fileID: 40851391}
+  - {fileID: 1778826508}
+  autoNozzleDistance: 1
+  autoNozzleDirection: {x: 0, y: 0, z: -5}
+  flipNozzle: 0
+  exhaustAxis: 0
+  thrustLoopClip: {fileID: 0}
+  idleHumClip: {fileID: 0}
+  ignitionClip: {fileID: 0}
+  thudClip: {fileID: 0}
+  masterVolume: 0.85
+  rumbleVolume: 0.7
+  roarVolume: 0.8
+  crackleVolume: 0.45
+  idleVolume: 0.22
+  ignitionVolume: 0.9
+  thudVolume: 0.8
+  spatialBlend: 0
+  mixerGroup: {fileID: 0}
+  fadeSeconds: 0.35
+  maxSpeed: 4000
+  minSpeed: 8
+  cinematicThrust: 0.697
+  useSpeedDetection: 0
+  enableVfx: 1
+  enableGlow: 1
+  enableDust: 1
+  flameSizeMultiplier: 1
+  flameLength: 20
+  flameWidth: 5
+  flameColor: {r: 1, g: 0.72, b: 0.25, a: 1}
+  smokeColor: {r: 0.18, g: 0.16, b: 0.14, a: 0.55}
+  glowColor: {r: 1, g: 0.5, b: 0.15, a: 1}
+  dustNearSurface: 1.8
 --- !u!1 &2009351376
 GameObject:
   m_ObjectHideFlags: 0
@@ -1134,7 +1673,7 @@ Transform:
   m_GameObject: {fileID: 2009351376}
   serializedVersion: 2
   m_LocalRotation: {x: -0, y: 0.9659258, z: -0, w: -0.2588191}
-  m_LocalPosition: {x: -3.2785723, y: 47.46753, z: -4.5033484}
+  m_LocalPosition: {x: -3.22, y: 47.46753, z: -4.08}
   m_LocalScale: {x: 1.4285713, y: 1.4285713, z: 1.4285713}
   m_ConstrainProportionsScale: 0
   m_Children: []
@@ -1384,6 +1923,9 @@ PrefabInstance:
     - targetCorrespondingSourceObject: {fileID: 919132149155446097, guid: bc00718a3d01da145b126f24a7f6e99d, type: 3}
       insertIndex: -1
       addedObject: {fileID: 2133230340}
+    - targetCorrespondingSourceObject: {fileID: 919132149155446097, guid: bc00718a3d01da145b126f24a7f6e99d, type: 3}
+      insertIndex: -1
+      addedObject: {fileID: 2133230345}
   m_SourcePrefab: {fileID: 100100000, guid: bc00718a3d01da145b126f24a7f6e99d, type: 3}
 --- !u!1 &2133230339 stripped
 GameObject:
@@ -1426,6 +1968,154 @@ MonoBehaviour:
   degreesPerSecond: 1
   spinAxis: {x: 0, y: 1, z: 0}
   axialTilt: 46
+--- !u!4 &2133230344 stripped
+Transform:
+  m_CorrespondingSourceObject: {fileID: -8679921383154817045, guid: bc00718a3d01da145b126f24a7f6e99d, type: 3}
+  m_PrefabInstance: {fileID: 2133230338}
+  m_PrefabAsset: {fileID: 0}
+--- !u!114 &2133230345
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 2133230339}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 2a9cb101759d28c499ba8144af4d6d92, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::PlanetMod
+  preset: 1
+  planet: {fileID: 2133230344}
+  sun: {fileID: 1816924768}
+  enableAll: 1
+  seed: 1301
+  radiusOverride: 0
+  snapToColliders: 1
+  effectsRadii: 40
+  audioFullRadii: 5
+  audioSilentRadii: 9
+  city:
+    enabled: 0
+    lightCount: 520
+    cityCount: 10
+    cityRadius: 0.11
+    lightSize: 0.0045
+    outpostFraction: 0.12
+    maxLatitude: 68
+    warmColor: {r: 1, g: 0.62, b: 0.25, a: 1}
+    coolColor: {r: 0.45, g: 0.8, b: 1, a: 1}
+    coolFraction: 0.25
+    brightness: 1.3
+    flickerAmount: 0.35
+    failureInterval: {x: 8, y: 40}
+    deadTime: {x: 3, y: 18}
+    blackoutInterval: {x: 25, y: 60}
+    blackoutDuration: {x: 6, y: 14}
+    blackoutRecoverSeconds: 8
+    daySideVisibility: 0.12
+    updatesPerSecond: 15
+  beacons:
+    enabled: 1
+    beaconCount: 5
+    beaconColor: {r: 1, g: 0.12, b: 0.08, a: 1}
+    beaconSize: 0.022
+    blinkPeriod: {x: 2.2, y: 4.2}
+    idleGlow: 0.05
+    searchlight: 1
+    sweepDegreesPerSecond: 28
+    beamElevation: -1
+    towerHeight: 0.035
+    beamMaxLength: 0.45
+    beamSpread: 0.1
+    beamColor: {r: 1, g: 0.93, b: 0.7, a: 1}
+    beamOpacity: 0.22
+    poolSize: 0.05
+    realLight: 1
+    lightStrength: 2
+  storms:
+    enabled: 1
+    stormCells: 3
+    cellRadius: 0.25
+    flashInterval: {x: 1.5, y: 6}
+    cloudHeight: 0.09
+    flashColor: {r: 0.7, g: 0.82, b: 1, a: 1}
+    bolts: 1
+    boltWidth: 0.004
+    cloudFlash: 1
+    cloudFlashSize: 0.22
+    visibleSideBias: 0.8
+    realLight: 1
+    lightStrength: 3
+    thunder: 1
+    thunderVolume: 0.55
+    thunderDelay: {x: 0.15, y: 0.9}
+  haze:
+    enabled: 1
+    layers: 2
+    heights: {x: 0.035, y: 0.07}
+    color: {r: 1, g: 1, b: 1, a: 1}
+    opacity: 0.5
+    coverage: 0.5
+    extraSpin: 0.8
+    nightBrightness: 0.25
+  smoke:
+    enabled: 1
+    plumeCount: 15
+    height: 0.12
+    thickness: 0.012
+    lifetime: 11
+    rate: 7
+    wind: 0.0035
+    baseColor: {r: 0.22, g: 0.17, b: 0.13, a: 1}
+    topColor: {r: 1, g: 1, b: 1, a: 1}
+    opacity: 0.55
+  debris:
+    enabled: 1
+    count: 6
+    orbitRadii: {x: 1.22, y: 1.9}
+    size: {x: 0.012, y: 0.04}
+    orbitSpeed: {x: 0.25, y: 1.1}
+    tumbleSpeed: {x: 4, y: 28}
+    blinkFraction: 0.4
+    blinkSize: 0.014
+    blinkColorA: {r: 1, g: 0.15, b: 0.1, a: 1}
+    blinkColorB: {r: 0.3, g: 1, b: 0.45, a: 1}
+    blinkColorC: {r: 1, g: 1, b: 1, a: 1}
+    metalA: {r: 0.34, g: 0.35, b: 0.38, a: 1}
+    metalB: {r: 0.45, g: 0.28, b: 0.18, a: 1}
+    metalC: {r: 0.22, g: 0.24, b: 0.27, a: 1}
+    shapeWeights: {x: 1, y: 1, z: 1.2, w: 1}
+  meteors:
+    enabled: 1
+    interval: {x: 5, y: 12}
+    fallTime: {x: 0.9, y: 1.6}
+    streakLength: 0.14
+    streakWidth: 0.005
+    streakColor: {r: 1, g: 0.78, b: 0.45, a: 1}
+    flashSize: 0.07
+    flashSeconds: 0.4
+    craterSize: {x: 0.018, y: 0.034}
+    craterFadeSeconds: 45
+    maxCraters: 6
+    craterColor: {r: 1, g: 0.38, b: 0.08, a: 1}
+    sparks: 22
+    visibleSideBias: 0.8
+    realLight: 1
+    lightStrength: 2
+  aurora:
+    enabled: 1
+    northPole: 1
+    southPole: 1
+    latitude: 68
+    heights: {x: 0.02, y: 0.115}
+    lowColor: {r: 0.25, g: 1, b: 0.45, a: 1}
+    highColor: {r: 0.65, g: 0.25, b: 1, a: 1}
+    brightness: 0.9
+    rippleSpeed: 0.6
+    wobble: 3
+    daySideVisibility: 0.35
+    updatesPerSecond: 20
 --- !u!1660057539 &9223372036854775807
 SceneRoots:
   m_ObjectHideFlags: 0

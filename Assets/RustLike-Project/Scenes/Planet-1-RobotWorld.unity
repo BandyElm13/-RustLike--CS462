@@ -277,6 +277,11 @@ Light:
   m_LightUnit: 1
   m_LuxAtDistance: 1
   m_EnableSpotReflector: 1
+--- !u!4 &588483489 stripped
+Transform:
+  m_CorrespondingSourceObject: {fileID: 5856315120976314401, guid: 82f0c850d5e7dcf428fccc0dc7e5060e, type: 3}
+  m_PrefabInstance: {fileID: 768526550}
+  m_PrefabAsset: {fileID: 0}
 --- !u!1 &732087472
 GameObject:
   m_ObjectHideFlags: 0
@@ -433,6 +438,9 @@ PrefabInstance:
     - targetCorrespondingSourceObject: {fileID: 919132149155446097, guid: 82f0c850d5e7dcf428fccc0dc7e5060e, type: 3}
       insertIndex: -1
       addedObject: {fileID: 768526552}
+    - targetCorrespondingSourceObject: {fileID: 919132149155446097, guid: 82f0c850d5e7dcf428fccc0dc7e5060e, type: 3}
+      insertIndex: -1
+      addedObject: {fileID: 768526554}
   m_SourcePrefab: {fileID: 100100000, guid: 82f0c850d5e7dcf428fccc0dc7e5060e, type: 3}
 --- !u!1 &768526551 stripped
 GameObject:
@@ -464,6 +472,58 @@ MonoBehaviour:
   arrivalGraceSeconds: 3
   launchSound: {fileID: 0}
   audioSource: {fileID: 0}
+--- !u!114 &768526554
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 768526551}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 9be80d254704f4f45998ad9429999968, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::ShipThrusterFX
+  ship: {fileID: 0}
+  nozzles:
+  - {fileID: 588483489}
+  - {fileID: 1204868649}
+  - {fileID: 1901404193}
+  - {fileID: 1560487194}
+  - {fileID: 2067001985}
+  - {fileID: 1990722410}
+  autoNozzleDistance: 0.7
+  autoNozzleDirection: {x: 0, y: 0, z: -1}
+  flipNozzle: 0
+  exhaustAxis: 0
+  thrustLoopClip: {fileID: 0}
+  idleHumClip: {fileID: 0}
+  ignitionClip: {fileID: 0}
+  thudClip: {fileID: 0}
+  masterVolume: 0.85
+  rumbleVolume: 0.7
+  roarVolume: 0.8
+  crackleVolume: 0.45
+  idleVolume: 0.22
+  ignitionVolume: 0.9
+  thudVolume: 0.8
+  spatialBlend: 0
+  mixerGroup: {fileID: 0}
+  fadeSeconds: 0.35
+  maxSpeed: 4000
+  minSpeed: 8
+  cinematicThrust: 0.7
+  useSpeedDetection: 0
+  enableVfx: 1
+  enableGlow: 1
+  enableDust: 1
+  flameSizeMultiplier: 2
+  flameLength: 30
+  flameWidth: 5
+  flameColor: {r: 1, g: 0.72, b: 0.25, a: 1}
+  smokeColor: {r: 0.18, g: 0.16, b: 0.14, a: 0.55}
+  glowColor: {r: 1, g: 0.5, b: 0.15, a: 1}
+  dustNearSurface: 1.8
 --- !u!1 &791388043
 GameObject:
   m_ObjectHideFlags: 0
@@ -826,6 +886,11 @@ Transform:
   m_CorrespondingSourceObject: {fileID: 698186204507300610, guid: d2a2647e62d15d24f90d3fb6f9faf41b, type: 3}
   m_PrefabInstance: {fileID: 2111558249}
   m_PrefabAsset: {fileID: 0}
+--- !u!4 &1204868649 stripped
+Transform:
+  m_CorrespondingSourceObject: {fileID: 170778802311746723, guid: 82f0c850d5e7dcf428fccc0dc7e5060e, type: 3}
+  m_PrefabInstance: {fileID: 768526550}
+  m_PrefabAsset: {fileID: 0}
 --- !u!1 &1501125655
 GameObject:
   m_ObjectHideFlags: 0
@@ -953,6 +1018,26 @@ MonoBehaviour:
   m_ShadowLayerMask: 1
   m_RenderingLayers: 1
   m_ShadowRenderingLayers: 1
+--- !u!4 &1560487194 stripped
+Transform:
+  m_CorrespondingSourceObject: {fileID: -6664249801934354774, guid: 82f0c850d5e7dcf428fccc0dc7e5060e, type: 3}
+  m_PrefabInstance: {fileID: 768526550}
+  m_PrefabAsset: {fileID: 0}
+--- !u!4 &1901404193 stripped
+Transform:
+  m_CorrespondingSourceObject: {fileID: -9201560969179595052, guid: 82f0c850d5e7dcf428fccc0dc7e5060e, type: 3}
+  m_PrefabInstance: {fileID: 768526550}
+  m_PrefabAsset: {fileID: 0}
+--- !u!4 &1990722410 stripped
+Transform:
+  m_CorrespondingSourceObject: {fileID: 350827100732685362, guid: 82f0c850d5e7dcf428fccc0dc7e5060e, type: 3}
+  m_PrefabInstance: {fileID: 768526550}
+  m_PrefabAsset: {fileID: 0}
+--- !u!4 &2067001985 stripped
+Transform:
+  m_CorrespondingSourceObject: {fileID: 4990442674172945404, guid: 82f0c850d5e7dcf428fccc0dc7e5060e, type: 3}
+  m_PrefabInstance: {fileID: 768526550}
+  m_PrefabAsset: {fileID: 0}
 --- !u!1001 &2111558249
 PrefabInstance:
   m_ObjectHideFlags: 0
