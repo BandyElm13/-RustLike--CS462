@@ -108,6 +108,7 @@ public class SwordEnemyStats : EnemyStats
         swinging = true;
         hitApplied = false;
         swingStartedTime = Time.time;
+        if (Procedural != null) Procedural.BeginWindup(); // crouch + rear back (EnemyProceduralAnimator)
 
         if (enemyAnimations != null)
             enemyAnimations.PlayAttackOnceThenIdle();
@@ -137,6 +138,7 @@ public class SwordEnemyStats : EnemyStats
         if (!hitApplied && pastHit)
         {
             hitApplied = true; // one opportunity per swing
+            if (Procedural != null) Procedural.PlayStrike(); // lunge on the hit frame
             if (dist <= attackRange + hitRangeSlop && PlayerAlive())
                 playerStats.takeDamage(exampleDamage);
         }
@@ -145,6 +147,7 @@ public class SwordEnemyStats : EnemyStats
         {
             swinging = false;
             movementLocked = false;
+            if (Procedural != null) Procedural.EndAttack();
             if (enemyAnimations != null)
                 enemyAnimations.EnsureIdle();
             TryStartPending();
@@ -159,6 +162,7 @@ public class SwordEnemyStats : EnemyStats
         swinging = false;
         movementLocked = false;
         facePlayer = false;
+        if (Procedural != null) Procedural.EndAttack();
         if (enemyAnimations != null)
             enemyAnimations.EnsureIdle();
     }

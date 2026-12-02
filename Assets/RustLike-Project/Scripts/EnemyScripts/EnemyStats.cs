@@ -51,11 +51,15 @@ public class EnemyStats : MonoBehaviour
     public int CurrentHealth => currentEnemyHealth;
     public int MaxHealth => maxHealth;
 
+    /// <summary>Robotic animation layer (auto-added). Subclasses call this for attack hooks.</summary>
+    public EnemyProceduralAnimator Procedural => proceduralAnimator;
+
     protected PlayerStats playerStats;
     protected GravityBody gravityBody;
     protected Rigidbody rb;
     protected EnemyAnimations enemyAnimations;
     private EnemyHitFlash hitFlash;
+    private EnemyProceduralAnimator proceduralAnimator;
 
     private int currentEnemyHealth;
     private WaveManager waveManager;
@@ -99,6 +103,11 @@ public class EnemyStats : MonoBehaviour
         // Red overlay when shot (added here so every enemy prefab gets it).
         hitFlash = GetComponent<EnemyHitFlash>();
         if (hitFlash == null) hitFlash = gameObject.AddComponent<EnemyHitFlash>();
+
+        // Walk bob / hit squash / death tip (added here so every enemy prefab gets it).
+        proceduralAnimator = GetComponent<EnemyProceduralAnimator>();
+        if (proceduralAnimator == null) proceduralAnimator = gameObject.AddComponent<EnemyProceduralAnimator>();
+        proceduralAnimator.Bind(this);
     }
 
     protected virtual void Start()
@@ -269,6 +278,7 @@ public class EnemyStats : MonoBehaviour
         if (amount <= 0) return;
 
         if (hitFlash != null) hitFlash.Flash();
+        if (proceduralAnimator != null) proceduralAnimator.PlayHit();
 
         currentEnemyHealth -= amount;
         if (currentEnemyHealth <= 0)
@@ -302,7 +312,38 @@ public class EnemyStats : MonoBehaviour
             waveManager.EnemyDied();
 
         OnEnemyDeath();
-        Destroy(gameObject);
+        DisableBodyForDeath();
+
+        if (proceduralAnimator != null && proceduralAnimator.HasVisual)
+            proceduralAnimator.PlayDeath(() => { if (this != null) Destroy(gameObject); });
+        else
+            Destroy(gameObject);
+    }
+
+    /// <summary>
+    /// Stop combat, physics, and attack clips so the death tip can play.
+    /// Score and WaveManager were already updated by EnemyDeath.
+    /// </summary>
+    private void DisableBodyForDeath()
+    {
+        Collider[] cols = GetComponentsInChildren<Collider>(true);
+        for (int i = 0; i < cols.Length; i++)
+            cols[i].enabled = false;
+
+        if (rb != null)
+        {
+            rb.linearVelocity = Vector3.zero;
+            rb.angularVelocity = Vector3.zero;
+            rb.detectCollisions = false;
+            rb.isKinematic = true;
+        }
+
+        if (gravityBody != null)
+            gravityBody.enabled = false;
+
+        Animator[] animators = GetComponentsInChildren<Animator>(true);
+        for (int i = 0; i < animators.Length; i++)
+            animators[i].enabled = false;
     }
 
     protected virtual void OnEnemyDeath() { }

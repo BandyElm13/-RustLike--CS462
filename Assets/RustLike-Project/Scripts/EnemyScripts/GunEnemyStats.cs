@@ -135,6 +135,7 @@ public class GunEnemyStats : EnemyStats
         if (!PlayerAlive()) return;
         // Live LOS required at fire time (occlusion / out of range cancels the shot)
         if (!HasLineOfSight(eyeHeight, losAndHitscanMask, muzzle)) return;
+        if (Procedural != null) Procedural.PlayShot(); // per-shot recoil (EnemyProceduralAnimator)
         playerStats.takeDamage(exampleDamage);
     }
 
