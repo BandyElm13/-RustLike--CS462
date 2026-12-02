@@ -1,4 +1,4 @@
-// Soft additive glow (texture x color), no fog, no depth write: for the star's halo billboard.
+// Soft additive glow (texture x color) x vertex color, no fog, no depth write: for the star's halo billboard.
 Shader "RustLike/Additive Glow No Fog"
 {
     Properties
@@ -32,21 +32,23 @@ Shader "RustLike/Additive Glow No Fog"
                 half4 _Color;
             CBUFFER_END
 
-            struct Attributes { float4 positionOS : POSITION; float2 uv : TEXCOORD0; };
-            struct Varyings { float4 positionCS : SV_POSITION; float2 uv : TEXCOORD0; };
+            struct Attributes { float4 positionOS : POSITION; float2 uv : TEXCOORD0; half4 color : COLOR; };
+            struct Varyings { float4 positionCS : SV_POSITION; float2 uv : TEXCOORD0; half4 color : COLOR; };
 
             Varyings vert (Attributes input)
             {
                 Varyings output;
                 output.positionCS = TransformObjectToHClip(input.positionOS.xyz);
                 output.uv = TRANSFORM_TEX(input.uv, _MainTex);
+                output.color = input.color; // particles / line renderers fade via vertex color (meshes default to white)
                 return output;
             }
 
             half4 frag (Varyings input) : SV_Target
             {
                 half4 tex = SAMPLE_TEXTURE2D(_MainTex, sampler_MainTex, input.uv);
-                return tex * _Color * tex.a; // additive, deliberately no MixFog()
+                half4 c = tex * _Color * input.color;
+                return c * tex.a * input.color.a; // additive, deliberately no MixFog()
             }
             ENDHLSL
         }

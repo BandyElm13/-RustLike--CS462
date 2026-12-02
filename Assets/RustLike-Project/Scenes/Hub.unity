@@ -129,18 +129,6 @@ GameObject:
   m_CorrespondingSourceObject: {fileID: -8095797547511449998, guid: 82f0c850d5e7dcf428fccc0dc7e5060e, type: 3}
   m_PrefabInstance: {fileID: 1889538342}
   m_PrefabAsset: {fileID: 0}
---- !u!114 &159251531
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 159251526}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: 31cd0533d2a67e04e9548e92202e256b, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: Assembly-CSharp::Screen3Script
 --- !u!114 &159251532
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -739,18 +727,6 @@ GameObject:
   m_CorrespondingSourceObject: {fileID: -287479717967966692, guid: 82f0c850d5e7dcf428fccc0dc7e5060e, type: 3}
   m_PrefabInstance: {fileID: 1889538342}
   m_PrefabAsset: {fileID: 0}
---- !u!114 &1668882090
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 1668882085}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: 076398086b0ae694fa8b481f6070b5c4, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: Assembly-CSharp::Screen2Script
 --- !u!114 &1668882091
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -1330,13 +1306,7 @@ PrefabInstance:
       addedObject: {fileID: 2088220763}
     - targetCorrespondingSourceObject: {fileID: -287479717967966692, guid: 82f0c850d5e7dcf428fccc0dc7e5060e, type: 3}
       insertIndex: -1
-      addedObject: {fileID: 1668882090}
-    - targetCorrespondingSourceObject: {fileID: -287479717967966692, guid: 82f0c850d5e7dcf428fccc0dc7e5060e, type: 3}
-      insertIndex: -1
       addedObject: {fileID: 1668882091}
-    - targetCorrespondingSourceObject: {fileID: -8095797547511449998, guid: 82f0c850d5e7dcf428fccc0dc7e5060e, type: 3}
-      insertIndex: -1
-      addedObject: {fileID: 159251531}
     - targetCorrespondingSourceObject: {fileID: -8095797547511449998, guid: 82f0c850d5e7dcf428fccc0dc7e5060e, type: 3}
       insertIndex: -1
       addedObject: {fileID: 159251532}
@@ -2112,6 +2082,52 @@ MonoBehaviour:
     wobble: 3
     daySideVisibility: 0.35
     updatesPerSecond: 20
+--- !u!1 &1510000001
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 1510000002}
+  - component: {fileID: 1510000003}
+  m_Layer: 0
+  m_Name: HubNoCombat
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!4 &1510000002
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1510000001}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: 0, y: 0, z: 0}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 0}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!114 &1510000003
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1510000001}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 7cf9c84b5bc96fb035ef12eb708db694, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::HubNoCombat
+  player: {fileID: 0}
+  keepCrosshair: 1
 --- !u!1660057539 &9223372036854775807
 SceneRoots:
   m_ObjectHideFlags: 0
@@ -2123,3 +2139,4 @@ SceneRoots:
   - {fileID: 1710235045}
   - {fileID: 2133230338}
   - {fileID: 2103366909}
+  - {fileID: 1510000002}

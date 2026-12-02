@@ -188,6 +188,14 @@ public class FirstPersonHand : MonoBehaviour
         stackCount = 0;
     }
 
+    /// <summary>Hide the last stacked arm-panel USB (a powerup finished, freeing its spot).</summary>
+    public void PopStack()
+    {
+        if (stackCount <= 0) return;
+        stackCount--;
+        SetRenderers(stackedUsbRenderers[stackCount], false);
+    }
+
     // ---------------------------------------------------------------- Animation events
     // These are called by name by the clips' animation events (set in the rustlike_hands.fbx import settings).
 

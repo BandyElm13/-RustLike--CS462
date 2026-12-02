@@ -73,6 +73,11 @@ public class FirstPersonController : MonoBehaviour
     public bool IsGrounded { get; private set; }
     // Set by the gun while right mouse is held: zooms, slows look, and blocks sprinting.
     public bool IsAiming { get; set; }
+    // Powerup hooks (PowerupEffects): multiply walk/sprint speed and jump height; 1 = normal.
+    public float SpeedMultiplier { get; set; } = 1f;
+    public float JumpMultiplier { get; set; } = 1f;
+    /// <summary>Raised each time the player actually leaves the ground with a jump.</summary>
+    public event System.Action Jumped;
     // A ray straight out of the camera - use this for aiming/shooting later.
     public Ray AimRay => new Ray(cameraTransform.position, cameraTransform.forward);
 
@@ -179,7 +184,7 @@ public class FirstPersonController : MonoBehaviour
         yawDelta = 0f;
 
         // --- Movement: direct control in the tangent plane, keeping gravity's pull ---
-        float speed = IsSprinting ? sprintSpeed : walkSpeed;
+        float speed = (IsSprinting ? sprintSpeed : walkSpeed) * SpeedMultiplier;
         Vector3 wish = transform.forward * moveInput.y + transform.right * moveInput.x;
         wish = Vector3.ClampMagnitude(wish, 1f) * speed;
 
@@ -191,7 +196,8 @@ public class FirstPersonController : MonoBehaviour
         if (jump)
         {
             // Launch along "up" with the speed needed to reach jumpHeight under current gravity.
-            fallSpeed = Mathf.Sqrt(2f * gravityBody.CurrentGravity * jumpHeight);
+            fallSpeed = Mathf.Sqrt(2f * gravityBody.CurrentGravity * jumpHeight * JumpMultiplier);
+            Jumped?.Invoke();
             rb.linearVelocity = wish + up * fallSpeed;
         }
         else if (IsGrounded && fallSpeed <= 0.1f)

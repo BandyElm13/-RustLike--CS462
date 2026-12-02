@@ -2,7 +2,6 @@ using System.Collections;
 using TMPro;
 using UnityEngine;
 using UnityEngine.SceneManagement;
-using UnityEngine.UI;
 
 /// <summary>
 /// End of the dungeon (on the BossRoom prefab). Standing on the room's floor (the pink "Square")
@@ -117,19 +116,8 @@ public class DungeonExit : MonoBehaviour
 
     private void CreateMessage()
     {
-        GameObject canvasObject = new GameObject("DungeonExit_Message", typeof(Canvas), typeof(CanvasScaler));
-        canvasObject.transform.SetParent(transform, false);
-        Canvas canvas = canvasObject.GetComponent<Canvas>();
-        canvas.renderMode = RenderMode.ScreenSpaceOverlay;
-        canvas.sortingOrder = 50;
-        CanvasScaler scaler = canvasObject.GetComponent<CanvasScaler>();
-        scaler.uiScaleMode = CanvasScaler.ScaleMode.ScaleWithScreenSize;
-        scaler.referenceResolution = new Vector2(1920f, 1080f);
-
-        message = HealthHUD.CreateText(canvasObject.transform, "", Vector2.zero, new Vector2(1400f, 80f), messageColor, messageFont);
-        RectTransform rect = message.rectTransform;
-        rect.anchorMin = rect.anchorMax = rect.pivot = new Vector2(0.5f, 0.5f);
-        rect.anchoredPosition = new Vector2(0f, -160f);
-        message.fontSize = 40f;
+        Transform canvas = HoloPanel.CreateCanvas(transform, "DungeonExit_Message", 50);
+        message = HoloPanel.NewText(canvas, "Message", "", 40f, messageColor, messageFont);
+        HoloPanel.Center(message.rectTransform, new Vector2(0f, -160f), new Vector2(1400f, 80f));
     }
 }

@@ -973,47 +973,77 @@ public static class ShipCinematics
 
     // ---------------------------------------------------------------- On-screen prompt
 
+    // Drawn like the powerup "G to Grab X" prompt: an amber HoloPanel just below the crosshair.
+    private static GameObject promptCanvas;
+    private static HoloPanel promptPanel;
     private static TextMeshProUGUI promptText;
     private static object promptOwner;
+    private static string promptRaw;
+    private static TMP_FontAsset promptFont;
 
-    /// <summary>Show a prompt at the bottom of the screen (e.g. "[E] Use console"). Owner = the script showing it.</summary>
+    private const float PromptY = -150f;          // same spot as the powerup grab prompt
+    private const float PromptFontSize = 32f;
+
+    /// <summary>Show a prompt (e.g. "[E] Use console" is shown as "E to Use console"). Owner = the script showing it.</summary>
     public static void ShowPrompt(object owner, string text)
     {
-        if (promptText == null)
+        if (promptCanvas == null)
         {
-            GameObject canvasGo = new GameObject("Hub Prompt Canvas");
-            Canvas canvas = canvasGo.AddComponent<Canvas>();
-            canvas.renderMode = RenderMode.ScreenSpaceOverlay;
-            canvas.sortingOrder = 500;
-            CanvasScaler scaler = canvasGo.AddComponent<CanvasScaler>();
-            scaler.uiScaleMode = CanvasScaler.ScaleMode.ScaleWithScreenSize;
-            scaler.referenceResolution = new Vector2(1920f, 1080f);
-
-            GameObject textGo = new GameObject("Prompt");
-            textGo.transform.SetParent(canvasGo.transform, false);
-            promptText = textGo.AddComponent<TextMeshProUGUI>();
-            promptText.alignment = TextAlignmentOptions.Center;
-            promptText.fontSize = 36f;
-            promptText.color = new Color(1f, 0.5372549f, 0f, 1f); // same orange as the dungeon messages
-            promptText.raycastTarget = false;
-            RectTransform rt = promptText.rectTransform;
-            rt.anchorMin = new Vector2(0.5f, 0f);
-            rt.anchorMax = new Vector2(0.5f, 0f);
-            rt.pivot = new Vector2(0.5f, 0f);
-            rt.anchoredPosition = new Vector2(0f, 160f);
-            rt.sizeDelta = new Vector2(1400f, 120f);
+            promptCanvas = HoloPanel.CreateCanvas(null, "Hub Prompt Canvas", 500).gameObject;
+            promptPanel = null;
         }
+
+        // A new prompt (different script, or it was hidden) gets the little hologram glitch; a prompt that
+        // just updates its text (the return-to-ship countdown) doesn't.
+        bool fresh = owner != promptOwner || promptPanel == null || !promptPanel.gameObject.activeSelf;
         promptOwner = owner;
-        promptText.text = text;
-        promptText.gameObject.SetActive(true);
+        if (text != promptRaw || promptPanel == null)
+        {
+            promptRaw = text;
+            SetPromptText(FormatPrompt(text));
+        }
+        promptPanel.gameObject.SetActive(true);
+        if (fresh) promptPanel.Glitch();
     }
 
     /// <summary>Hide the prompt, but only if this owner is the one showing it.</summary>
     public static void HidePrompt(object owner)
     {
-        if (promptText == null || promptOwner != owner) return;
-        promptText.gameObject.SetActive(false);
+        if (promptPanel == null || promptOwner != owner) return;
+        promptPanel.gameObject.SetActive(false);
         promptOwner = null;
+    }
+
+    // "[E] Use X" -> "E to Use X" with the key highlighted, matching "G to Grab X".
+    private static string FormatPrompt(string text)
+    {
+        return System.Text.RegularExpressions.Regex.Replace(text, @"^\[([^\]]+)\]\s*", "<color=#FFD180>$1</color> to ");
+    }
+
+    // Size the panel to the text (rebuilt only when the size actually changes, e.g. a two-line prompt).
+    private static void SetPromptText(string formatted)
+    {
+        if (promptFont == null) promptFont = HoloPanel.FindFont();
+
+        if (promptText == null)
+        {
+            // measuring text: kept active (measuring is reliable then) but fully transparent
+            promptText = HoloPanel.NewText(promptCanvas.transform, "Measure", "", PromptFontSize, new Color(0f, 0f, 0f, 0f), promptFont);
+        }
+        Vector2 pref = promptText.GetPreferredValues(formatted);
+        Vector2 size = new Vector2(Mathf.Clamp(pref.x + 70f, 420f, 1400f), Mathf.Max(64f, pref.y + 28f));
+
+        if (promptPanel == null || Vector2.Distance(promptPanel.Size, size) > 8f)
+        {
+            if (promptPanel != null) Object.Destroy(promptPanel.gameObject);
+            promptPanel = HoloPanel.Create(promptCanvas.transform, "Prompt", size);
+            promptPanel.GetComponent<RectTransform>().anchoredPosition = new Vector2(0f, PromptY);
+            TextMeshProUGUI label = HoloPanel.NewText(promptPanel.Content, "Text", "", PromptFontSize, HoloPanel.Orange, promptFont);
+            HoloPanel.Stretch(label.rectTransform, 0f);
+        }
+
+        TextMeshProUGUI shown = promptPanel.Content.GetComponentInChildren<TextMeshProUGUI>(true);
+        shown.text = formatted;
     }
 
     // ---------------------------------------------------------------- Screen fade

@@ -34,11 +34,11 @@ public class HandsDiagnostics : MonoBehaviour
     private static void Report(string when)
     {
         var sb = new StringBuilder($"[HandsDiagnostics] {when}, scene '{SceneManager.GetActiveScene().name}'\n");
-        FirstPersonHand[] hands = FindObjectsByType<FirstPersonHand>(FindObjectsInactive.Include, FindObjectsSortMode.None);
+        FirstPersonHand[] hands = FindObjectsByType<FirstPersonHand>(FindObjectsInactive.Include);
         if (hands.Length == 0)
             sb.AppendLine("  NO FirstPersonHand in this scene. If the Player was spawned from Player.prefab, the prefab doesn't contain the hands.");
 
-        foreach (Camera c in FindObjectsByType<Camera>(FindObjectsSortMode.None))
+        foreach (Camera c in FindObjectsByType<Camera>())
             sb.AppendLine($"  Camera '{c.name}': enabled={c.isActiveAndEnabled}, cullingMask={c.cullingMask}, near={c.nearClipPlane}, far={c.farClipPlane}, fov={c.fieldOfView:F1}");
 
         foreach (FirstPersonHand hand in hands)

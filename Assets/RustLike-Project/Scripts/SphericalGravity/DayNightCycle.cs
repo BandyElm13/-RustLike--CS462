@@ -113,29 +113,12 @@ public class DayNightCycle : MonoBehaviour
         glow.localScale = Vector3.one * glowSize; // relative to the sphere (default sphere = 1 unit)
 
         Material m = new Material(glowMaterial);
-        m.SetTexture("_MainTex", CreateGlowTexture(128));
+        m.SetTexture("_MainTex", ShotEffects.SoftGlowTexture());
         m.SetColor("_Color", glowColor * glowIntensity);
         MeshRenderer r = quad.GetComponent<MeshRenderer>();
         r.sharedMaterial = m;
         r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
         r.receiveShadows = false;
-    }
-
-    // Radial falloff: bright core fading smoothly to nothing at the edge.
-    private static Texture2D CreateGlowTexture(int size)
-    {
-        Texture2D tex = new Texture2D(size, size, TextureFormat.RGBA32, false) { wrapMode = TextureWrapMode.Clamp };
-        float half = size / 2f;
-        for (int y = 0; y < size; y++)
-        for (int x = 0; x < size; x++)
-        {
-            float d = Vector2.Distance(new Vector2(x + 0.5f, y + 0.5f), new Vector2(half, half)) / half; // 0 center, 1 edge
-            float a = Mathf.Clamp01(1f - d);
-            a = a * a * a; // soft falloff
-            tex.SetPixel(x, y, new Color(1f, 1f, 1f, a));
-        }
-        tex.Apply();
-        return tex;
     }
 
     // Bloom only for this scene: a runtime global Volume, plus post-processing on the player camera.

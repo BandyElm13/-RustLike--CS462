@@ -119,20 +119,11 @@ public class PlayerStats : MonoBehaviour
         if (damageVignette == null) return;
 
         // Screen-space overlay above the HUD, drawn but never blocking clicks.
-        GameObject canvasObject = new GameObject("DamageVignette_Canvas", typeof(Canvas), typeof(CanvasScaler));
-        canvasObject.transform.SetParent(transform, false);
-        Canvas canvas = canvasObject.GetComponent<Canvas>();
-        canvas.renderMode = RenderMode.ScreenSpaceOverlay;
-        canvas.sortingOrder = 100;
+        Transform canvas = HoloPanel.CreateCanvas(transform, "DamageVignette_Canvas", 100);
+        RectTransform rect = HoloPanel.NewRect("DamageVignette", canvas);
+        HoloPanel.Stretch(rect, 0f); // fill the screen
 
-        GameObject imageObject = new GameObject("DamageVignette", typeof(RectTransform), typeof(RawImage));
-        imageObject.transform.SetParent(canvasObject.transform, false);
-        RectTransform rect = imageObject.GetComponent<RectTransform>();
-        rect.anchorMin = Vector2.zero;
-        rect.anchorMax = Vector2.one;
-        rect.offsetMin = rect.offsetMax = Vector2.zero; // stretch to fill the screen
-
-        vignetteImage = imageObject.GetComponent<RawImage>();
+        vignetteImage = rect.gameObject.AddComponent<RawImage>();
         vignetteImage.texture = damageVignette;
         vignetteImage.raycastTarget = false;
         SetVignetteAlpha(0f);

@@ -465,13 +465,13 @@ public class PlanetOverhaul : MonoBehaviour
     {
         if (sunLight == null)
         {
-            DayNightCycle dn = FindFirstObjectByType<DayNightCycle>();
+            DayNightCycle dn = FindAnyObjectByType<DayNightCycle>();
             if (dn != null) sunLight = dn.GetComponentInChildren<Light>();
         }
         if (sunLight == null) sunLight = RenderSettings.sun;
         if (sunLight == null)
         {
-            Light[] ls = FindObjectsByType<Light>(FindObjectsSortMode.None);
+            Light[] ls = FindObjectsByType<Light>();
             for (int i = 0; i < ls.Length; i++)
                 if (ls[i].type == LightType.Directional) { sunLight = ls[i]; break; }
         }
@@ -481,7 +481,7 @@ public class PlanetOverhaul : MonoBehaviour
     private Camera FindCamera()
     {
         if (viewCamera != null) return viewCamera;
-        FirstPersonController fpc = FindFirstObjectByType<FirstPersonController>();
+        FirstPersonController fpc = FindAnyObjectByType<FirstPersonController>();
         if (fpc != null && fpc.Camera != null) return fpc.Camera;
         return Camera.main;
     }

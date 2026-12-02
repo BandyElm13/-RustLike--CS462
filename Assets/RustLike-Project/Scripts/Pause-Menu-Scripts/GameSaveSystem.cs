@@ -175,7 +175,7 @@ public class GameSaveSystem : MonoBehaviour
         reason = null;
         if (IsBlockedScene(SceneManager.GetActiveScene().name)) { reason = "Can't save here"; return false; }
         if (ShipCinematics.FindPlayer() == null) { reason = "No player to save"; return false; }
-        PlayerStats stats = FindFirstObjectByType<PlayerStats>();
+        PlayerStats stats = FindAnyObjectByType<PlayerStats>();
         if (stats != null && stats.isDead) { reason = "Can't save while dead"; return false; }
         return true;
     }
@@ -215,8 +215,8 @@ public class GameSaveSystem : MonoBehaviour
 
         // player body
         Transform player = ShipCinematics.FindPlayer();
-        PlanetaryInjectionTransition hub = FindFirstObjectByType<PlanetaryInjectionTransition>();
-        bool inDungeon = FindFirstObjectByType<DungeonPlayerSpawner>() != null;
+        PlanetaryInjectionTransition hub = FindAnyObjectByType<PlanetaryInjectionTransition>();
+        bool inDungeon = FindAnyObjectByType<DungeonPlayerSpawner>() != null;
         if (player != null && !inDungeon)
         {
             if (hub != null && hub.isActiveAndEnabled && hub.Ship != null)
@@ -286,7 +286,7 @@ public class GameSaveSystem : MonoBehaviour
         }
 
         // Fallback: the planets in this scene (Hub)
-        PlanetOrbit[] planets = FindObjectsByType<PlanetOrbit>(FindObjectsSortMode.None);
+        PlanetOrbit[] planets = FindObjectsByType<PlanetOrbit>();
         for (int i = 0; i < planets.Length; i++)
         {
             float a;
@@ -381,7 +381,7 @@ public class GameSaveSystem : MonoBehaviour
             bool ok = true;
             if (d.positionRelativeToShip)
             {
-                PlanetaryInjectionTransition hub = FindFirstObjectByType<PlanetaryInjectionTransition>();
+                PlanetaryInjectionTransition hub = FindAnyObjectByType<PlanetaryInjectionTransition>();
                 if (hub != null && hub.Ship != null)
                 {
                     pos = hub.Ship.TransformPoint(d.position);

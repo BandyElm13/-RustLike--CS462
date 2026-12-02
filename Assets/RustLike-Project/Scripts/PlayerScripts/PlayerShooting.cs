@@ -12,6 +12,14 @@ public class PlayerShooting : MonoBehaviour
     [SerializeField] private Camera playerCamera;
     [SerializeField] private float shootRange = 100f;
     [SerializeField] private int damage = 25;
+
+    [Tooltip("Tiny spark + flash where each shot lands.")]
+    [SerializeField] private bool impactSparks = true;
+
+    /// <summary>Powerup hook (PowerupEffects): shot damage is multiplied by this. 1 = normal.</summary>
+    public float DamageMultiplier { get; set; } = 1f;
+    /// <summary>Raised on every shot with the aim ray (from the screen center) and the muzzle position.</summary>
+    public event System.Action<Ray, Vector3> Fired;
     [SerializeField] private BulletTracer tracerPrefab;
     [Tooltip("Where tracers start: the tip of the hand model. Falls back to a child named 'Muzzle'.")]
     [SerializeField] private Transform tracerPoint;
@@ -158,8 +166,19 @@ public class PlayerShooting : MonoBehaviour
         if (didHit)
         {
             EnemyStats enemy = hit.collider.GetComponentInParent<EnemyStats>();
-            if (enemy != null) enemy.TakeDamage(damage);
+            if (enemy != null) enemy.TakeDamage(Mathf.Max(1, Mathf.RoundToInt(damage * DamageMultiplier)));
+
+            // Small impact spark: hotter and a bit bigger on enemies, subtle on the world.
+            if (impactSparks)
+            {
+                bool onEnemy = enemy != null;
+                Color c = onEnemy ? new Color(1f, 0.45f, 0.1f) : new Color(1f, 0.85f, 0.55f);
+                ShotEffects.Sparks(hit.point, hit.normal, c, onEnemy ? 9 : 5, onEnemy ? 7f : 4f, 0.05f, 0.22f);
+                ShotEffects.Flash(hit.point + hit.normal * 0.05f, c, onEnemy ? 0.45f : 0.3f, 0.06f);
+            }
         }
+
+        Fired?.Invoke(ray, tracerPoint ? tracerPoint.position : ray.origin);
     }
 
     private static Transform FindChildRecursive(Transform parent, string name)

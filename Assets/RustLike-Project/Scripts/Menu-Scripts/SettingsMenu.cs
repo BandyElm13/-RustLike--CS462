@@ -101,7 +101,7 @@ public class SettingsMenu : MonoBehaviour
     private void Build()
     {
         built = true;
-        roundedSprite = CreateRoundedSprite(32, 9f);
+        roundedSprite = HoloPanel.RoundedSprite(); // shared 9-sliced rounded square
 
         RectTransform root = new GameObject("Settings_Content", typeof(RectTransform)).GetComponent<RectTransform>();
         root.SetParent(settingsCanvas.transform, false);
@@ -221,29 +221,9 @@ public class SettingsMenu : MonoBehaviour
     // Child filling its parent, inset by 'inset' (negative = grows outward).
     private static RectTransform Stretch(RectTransform parent, string name, float inset)
     {
-        RectTransform rect = new GameObject(name, typeof(RectTransform)).GetComponent<RectTransform>();
-        rect.SetParent(parent, false);
-        rect.anchorMin = Vector2.zero;
-        rect.anchorMax = Vector2.one;
-        rect.offsetMin = new Vector2(inset, inset);
-        rect.offsetMax = new Vector2(-inset, -inset);
+        RectTransform rect = HoloPanel.NewRect(name, parent);
+        HoloPanel.Stretch(rect, inset);
         return rect;
     }
 
-    // White rounded square, 9-sliced so it stretches cleanly (tinted per use).
-    private static Sprite CreateRoundedSprite(int size, float radius)
-    {
-        Texture2D tex = new Texture2D(size, size, TextureFormat.RGBA32, false) { wrapMode = TextureWrapMode.Clamp };
-        float half = size / 2f;
-        for (int y = 0; y < size; y++)
-        for (int x = 0; x < size; x++)
-        {
-            float d = HealthHUD.RoundedDistance(x + 0.5f, y + 0.5f, half, half, half, half, radius);
-            tex.SetPixel(x, y, new Color(1f, 1f, 1f, Mathf.Clamp01(0.5f - d)));
-        }
-        tex.Apply();
-        float border = radius + 1f;
-        return Sprite.Create(tex, new Rect(0, 0, size, size), new Vector2(0.5f, 0.5f), 100f, 0,
-                             SpriteMeshType.FullRect, new Vector4(border, border, border, border));
-    }
 }

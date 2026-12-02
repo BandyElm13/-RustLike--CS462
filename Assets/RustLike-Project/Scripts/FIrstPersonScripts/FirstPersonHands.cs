@@ -5,7 +5,7 @@ using UnityEngine;
 ///  - Idle / run: from FirstPersonController (run while moving on the ground and not aiming).
 ///  - Shoot: PlayerShooting calls PlayShoot() on every shot.
 ///  - Powerups: PlayGrab() for a pickup, PlayUse() to insert one (Gun_Insert and Def_Receive start together).
-///    No powerups exist yet, so the debug keys below trigger them.
+///    PowerupInventory calls these (G near a powerup, F to use the selected hotbar slot).
 /// </summary>
 public class FirstPersonHands : MonoBehaviour
 {
@@ -16,8 +16,8 @@ public class FirstPersonHands : MonoBehaviour
     [Tooltip("Only play the run animation while sprinting (otherwise any movement on the ground counts).")]
     [SerializeField] private bool runOnlyWhenSprinting = false;
 
-    [Header("Debug (until powerups exist)")]
-    [SerializeField] private bool enableDebugKeys = true;
+    [Header("Debug (off: PowerupInventory owns G / F now)")]
+    [SerializeField] private bool enableDebugKeys = false;
     [SerializeField] private KeyCode debugGrabKey = KeyCode.G;
     [SerializeField] private KeyCode debugUseKey = KeyCode.F;
 
@@ -92,5 +92,11 @@ public class FirstPersonHands : MonoBehaviour
     public void ResetStack()
     {
         if (leftHand != null) leftHand.ResetStack();
+    }
+
+    /// <summary>Hide one USB from the left arm (a powerup ended and its spot is free again).</summary>
+    public void PopStack()
+    {
+        if (leftHand != null) leftHand.PopStack();
     }
 }

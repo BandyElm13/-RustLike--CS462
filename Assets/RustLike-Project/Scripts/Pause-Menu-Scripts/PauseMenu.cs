@@ -58,6 +58,8 @@ public class PauseMenu : MonoBehaviour
     public Vector2 panelOffset = new Vector2(-330f, 0f);
     [Range(0f, 1f)] public float dimScreen = 0.55f;
     public bool showLogo = true;
+    [Tooltip("Faint doubled copies of the title behind it (chromatic glitch look). Off = title drawn once, easier to read.")]
+    public bool titleGhosts = false;
     [Range(0f, 1f)] public float logoOpacity = 0.3f;
 
     [Header("Hologram - tuning")]
@@ -127,7 +129,6 @@ public class PauseMenu : MonoBehaviour
     private readonly PauseMenuButton[] deleteButtons = new PauseMenuButton[GameSaveSystem.SlotCount + 1];
     private PauseMenuButton confirmYesButton;
     private AudioSource audioSrc;
-    private bool createdEventSystem;
 
     // animation
     private float scanScroll;
@@ -224,12 +225,12 @@ public class PauseMenu : MonoBehaviour
         if (Time.unscaledTime - lastBusyTime < cinematicGraceSeconds) { reason = "cinematic just ended"; return false; }
         if (ShipCinematics.IsPlaying) { reason = "ship cinematic"; return false; }
 
-        PlanetaryInjectionTransition pit = FindFirstObjectByType<PlanetaryInjectionTransition>();
+        PlanetaryInjectionTransition pit = FindAnyObjectByType<PlanetaryInjectionTransition>();
         if (pit != null && pit.isActiveAndEnabled && (pit.IsTravelling || pit.IsBusy)) { reason = "ship travelling"; return false; }
-        LandLaunchScript landLaunch = FindFirstObjectByType<LandLaunchScript>();
+        LandLaunchScript landLaunch = FindAnyObjectByType<LandLaunchScript>();
         if (landLaunch != null && landLaunch.isActiveAndEnabled && landLaunch.IsBusy) { reason = "landing/launch"; return false; }
 
-        PlayerStats stats = FindFirstObjectByType<PlayerStats>();
+        PlayerStats stats = FindAnyObjectByType<PlayerStats>();
         if (stats != null && stats.isDead) { reason = "player dead"; return false; }
         return true;
     }
@@ -312,10 +313,10 @@ public class PauseMenu : MonoBehaviour
     private void DisableGameInput()
     {
         disabledBehaviours.Clear();
-        DisableAll(FindObjectsByType<FirstPersonController>(FindObjectsSortMode.None));
-        DisableAll(FindObjectsByType<PlayerShooting>(FindObjectsSortMode.None));
-        DisableAll(FindObjectsByType<LandLaunchScript>(FindObjectsSortMode.None));
-        DisableAll(FindObjectsByType<Screen1Script>(FindObjectsSortMode.None));
+        DisableAll(FindObjectsByType<FirstPersonController>());
+        DisableAll(FindObjectsByType<PlayerShooting>());
+        DisableAll(FindObjectsByType<LandLaunchScript>());
+        DisableAll(FindObjectsByType<Screen1Script>());
     }
 
     private void DisableAll<T>(T[] list) where T : Behaviour
@@ -330,10 +331,9 @@ public class PauseMenu : MonoBehaviour
 
     private void EnsureEventSystem()
     {
-        if (EventSystem.current != null || FindFirstObjectByType<EventSystem>() != null) return;
+        if (EventSystem.current != null || FindAnyObjectByType<EventSystem>() != null) return;
         GameObject es = new GameObject("EventSystem", typeof(EventSystem), typeof(StandaloneInputModule));
-        es.transform.SetParent(transform, false);
-        createdEventSystem = true;
+        es.transform.SetParent(transform, false); // child of the menu, so it goes away with it
     }
 
     // ------------------------------------------------------------------ navigation
@@ -819,6 +819,9 @@ public class PauseMenu : MonoBehaviour
         Center(titleGhostA.rectTransform, pos, size);
         Center(titleGhostB.rectTransform, pos, size);
         Center(title.rectTransform, pos, size);
+        // Kept (the animation still moves them) but hidden unless Title Ghosts is on.
+        titleGhostA.gameObject.SetActive(titleGhosts);
+        titleGhostB.gameObject.SetActive(titleGhosts);
         Center(subtitle.rectTransform, new Vector2(0f, 318f), new Vector2(760f, 34f));
         Edge(parent, "Divider", new Vector2(0f, 290f), new Vector2(640f, 2f), new Color(orange.r, orange.g, orange.b, 0.5f));
     }

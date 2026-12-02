@@ -1621,6 +1621,83 @@ PrefabInstance:
       insertIndex: -1
       addedObject: {fileID: 1799298186}
   m_SourcePrefab: {fileID: 100100000, guid: db34437afb767364e8105596f08400ea, type: 3}
+--- !u!1 &1500000001
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 1500000002}
+  - component: {fileID: 1500000003}
+  m_Layer: 0
+  m_Name: PowerupSpawner
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!4 &1500000002
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1500000001}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: 0, y: 0, z: 0}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 0}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!114 &1500000003
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1500000001}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 5f517e79b309a882b4c81f571d0e6472, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::PowerupSpawner
+  powerups:
+  - type: 0
+    prefab: {fileID: 7300001000000000001, guid: f6e5555ca254619a612687da663252b0, type: 3}
+    rarity: 0
+  - type: 3
+    prefab: {fileID: 7300004000000000001, guid: bfcd490dae9333d02a7f2225f14cc96b, type: 3}
+    rarity: 0
+  - type: 2
+    prefab: {fileID: 7300003000000000001, guid: a464dacf356070f1689b01e8a7ec5c63, type: 3}
+    rarity: 0
+  - type: 1
+    prefab: {fileID: 7300002000000000001, guid: 3b9ffb1293d5e04c26ea5c4b547ac217, type: 3}
+    rarity: 1
+  - type: 4
+    prefab: {fileID: 7300005000000000001, guid: 47d9e8938680d4d487858cedcc8ff23a, type: 3}
+    rarity: 2
+  - type: 5
+    prefab: {fileID: 7300006000000000001, guid: 1d07900494a55a96b338c049ac6224bb, type: 3}
+    rarity: 3
+  commonWeight: 10
+  uncommonWeight: 5
+  rareWeight: 2
+  superRareWeight: 1.2
+  maxPowerups: 30
+  refillBelow: 15
+  refillAmount: 10
+  checkInterval: 1
+  planet: {fileID: 0}
+  maxSlope: 35
+  clearRadius: 0.8
+  clearHeight: 2.5
+  maxAboveGround: 4
+  candidatesPerPowerup: 6
 --- !u!1660057539 &9223372036854775807
 SceneRoots:
   m_ObjectHideFlags: 0
@@ -1634,3 +1711,4 @@ SceneRoots:
   - {fileID: 791388047}
   - {fileID: 1506322894}
   - {fileID: 197039161}
+  - {fileID: 1500000002}

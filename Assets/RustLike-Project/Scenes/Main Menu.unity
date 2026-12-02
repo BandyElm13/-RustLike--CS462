@@ -131,6 +131,7 @@ GameObject:
   - component: {fileID: 146279306}
   - component: {fileID: 146279305}
   - component: {fileID: 146279304}
+  - component: {fileID: 146279310}
   m_Layer: 5
   m_Name: Canvas
   m_TagString: Untagged
@@ -2765,6 +2766,22 @@ PrefabInstance:
     m_AddedGameObjects: []
     m_AddedComponents: []
   m_SourcePrefab: {fileID: 100100000, guid: c545e46929462ba4aae818e5faacfbb6, type: 3}
+--- !u!114 &146279310
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 146279303}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 3292354255a535b4fb8c937fce270422, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::MainMenuContinue
+  templateButton: {fileID: 1203763809}
+  label: Continue
+  anchoredPosition: {x: -729.1, y: 500}
+  clickSound: {fileID: 8300000, guid: 2f3309dd365eb864cb6c55698878860e, type: 3}
 --- !u!1660057539 &9223372036854775807
 SceneRoots:
   m_ObjectHideFlags: 0

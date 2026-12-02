@@ -58,6 +58,9 @@ public class Screen1Script : MonoBehaviour
     [SerializeField] private float viewMargin = 1.15f;
     [Tooltip("How fast the camera glides between views.")]
     [SerializeField] private float zoomSharpness = 6f;
+    [Tooltip("Longest the camera glides back when leaving the monitor view before control returns anyway " +
+             "(the ship keeps moving, so it may never land exactly on its home spot).")]
+    [SerializeField] private float exitMaxSeconds = 0.6f;
 
     [Header("Auto Panel (only used when Screen Text is empty)")]
     [Tooltip("How much of the monitor face the auto panel covers (1 = all of it).")]
@@ -102,6 +105,7 @@ public class Screen1Script : MonoBehaviour
     private int focusIndex;
     private bool viewing;
     private bool exiting;
+    private float exitStartTime;
     private int enteredFrame;
     private ShipCinematics.FrozenPlayer frozen;
     private ShipCinematics.CameraHandle cam;
@@ -246,7 +250,10 @@ public class Screen1Script : MonoBehaviour
             }
 
             if (Input.GetKeyDown(interactKey) || Input.GetKeyDown(KeyCode.Escape) || Input.GetKeyDown(KeyCode.Backspace))
+            {
                 exiting = true;
+                exitStartTime = Time.unscaledTime;
+            }
         }
 
         if (exiting)
@@ -254,7 +261,10 @@ public class Screen1Script : MonoBehaviour
             Pose home = cam.HomePose;
             cam.SetPose(home, zoomSharpness * 1.5f);
             Transform c = cam.Camera.transform;
-            if (Vector3.Distance(c.position, home.position) < 0.02f && Quaternion.Angle(c.rotation, home.rotation) < 1f)
+            // The ship (and so the home spot) keeps moving, so the glide can trail it forever:
+            // finish when close enough or after exitMaxSeconds; Release() snaps the camera home.
+            bool close = Vector3.Distance(c.position, home.position) < 0.1f && Quaternion.Angle(c.rotation, home.rotation) < 3f;
+            if (close || Time.unscaledTime - exitStartTime >= exitMaxSeconds)
                 FinishView();
         }
         else

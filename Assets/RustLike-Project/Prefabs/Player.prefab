@@ -1484,6 +1484,8 @@ GameObject:
   - component: {fileID: 8408892350333659932}
   - component: {fileID: -643831032547130670}
   - component: {fileID: 9038478165783767519}
+  - component: {fileID: 6203817739505121411}
+  - component: {fileID: 6203817739505121412}
   m_Layer: 0
   m_Name: Player
   m_TagString: Player
@@ -1756,7 +1758,7 @@ MonoBehaviour:
   rightHand: {fileID: 4527804389219989996}
   leftHand: {fileID: 8360305645748652607}
   runOnlyWhenSprinting: 1
-  enableDebugKeys: 1
+  enableDebugKeys: 0
   debugGrabKey: 103
   debugUseKey: 102
 --- !u!1 &8454915023803994639
@@ -3267,3 +3269,53 @@ RectTransform:
   m_CorrespondingSourceObject: {fileID: 5026164623711248738, guid: 3b8da8ee6894c1c4495d4537d55d87e6, type: 3}
   m_PrefabInstance: {fileID: 6728351904417263093}
   m_PrefabAsset: {fileID: 0}
+--- !u!114 &6203817739505121411
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 8299686658269122747}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 4f9cb29a120b3e66c190df2ef4b9c537, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::PowerupInventory
+  grabKey: 103
+  useKey: 102
+  grabRange: 3
+  maxEquipped: 3
+  font: {fileID: 11400000, guid: 8fcd3fa95b6b7bf48a4078ae83368051, type: 2}
+  selectSound: {fileID: 8300000, guid: a639f03ed0db872408164f811c331f99, type: 3}
+  grabSound: {fileID: 8300000, guid: 2f3309dd365eb864cb6c55698878860e, type: 3}
+  useSound: {fileID: 8300000, guid: 8b6cdec771a44b640882b83d52e08de1, type: 3}
+  soundVolume: 0.7
+--- !u!114 &6203817739505121412
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 8299686658269122747}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 175700c2b94147943fc2d49c12fb9455, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::PowerupEffects
+  healthRefillSeconds: 0.6
+  ammoRefillSeconds: 0.6
+  speedMultiplier: 1.6
+  speedDistance: 150
+  jumpMultiplier: 2.5
+  jumpCount: 5
+  jumpBoostSound: {fileID: 8300000, guid: c47cc8d06357b6846a091c891c4f0980, type: 3}
+  jumpBoostVolume: 0.8
+  damageMultiplier: 2
+  damageDuration: 15
+  laserRadius: 1.5
+  laserRange: 200
+  laserWidth: 1.2
+  laserFadeSeconds: 0.5
+  laserColor: {r: 1, g: 0.8, b: 0.1, a: 1}
+  laserSound: {fileID: 8300000, guid: a7b1796b7400cea4cbcb7a665b881b26, type: 3}
+  laserVolume: 1

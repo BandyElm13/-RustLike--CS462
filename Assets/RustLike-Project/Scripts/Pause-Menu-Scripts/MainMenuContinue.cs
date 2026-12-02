@@ -13,7 +13,7 @@ public class MainMenuContinue : MonoBehaviour
     [Tooltip("A button to copy the look from. Empty = the button named 'Options Button'.")]
     [SerializeField] private Button templateButton;
     [SerializeField] private string label = "Continue";
-    [Tooltip("Where the new button goes, in canvas units. The Main Menu buttons sit at X -729, Y 400 / 300 / 200, so 500 puts Continue on top.")]
+    [Tooltip("Where the new button goes, in canvas units. Only used if the menu has no Play button; normally Continue goes right under Play and the buttons below move down.")]
     [SerializeField] private Vector2 anchoredPosition = new Vector2(-729.1f, 500f);
     [Tooltip("SFX/Select.ogg (filled in automatically in the editor).")]
     [SerializeField] private AudioClip clickSound;
@@ -51,7 +51,7 @@ public class MainMenuContinue : MonoBehaviour
         TMP_Text text = clone.GetComponentInChildren<TMP_Text>(true);
         if (text != null) text.text = label;
         RectTransform rt = clone.GetComponent<RectTransform>();
-        if (rt != null) rt.anchoredPosition = anchoredPosition;
+        if (rt != null) rt.anchoredPosition = PlaceUnderPlay(clone.transform.parent, rt);
 
         // Strip the template's own actions (e.g. PressPlay / PressQuit if it was one of those).
         MonoBehaviour[] scripts = clone.GetComponents<MonoBehaviour>();
@@ -70,9 +70,42 @@ public class MainMenuContinue : MonoBehaviour
         clone.SetActive(true);
     }
 
+    /// <summary>
+    /// Continue goes in the slot right under Play, and every button below Play moves down one slot
+    /// (Play / Continue / Options / Quit). Falls back to Anchored Position if there's no Play button.
+    /// </summary>
+    private Vector2 PlaceUnderPlay(Transform parent, RectTransform continueRect)
+    {
+        RectTransform play = null;
+        var below = new System.Collections.Generic.List<RectTransform>();
+        foreach (Transform child in parent)
+        {
+            if (child == continueRect.transform || child.GetComponent<Button>() == null) continue;
+            if (child.GetComponent<PressPlay>() != null) play = (RectTransform)child;
+        }
+        if (play == null) return anchoredPosition;
+
+        // Buttons in Play's column, under it.
+        float spacing = float.MaxValue;
+        foreach (Transform child in parent)
+        {
+            if (child == continueRect.transform || child == play || child.GetComponent<Button>() == null) continue;
+            RectTransform r = (RectTransform)child;
+            bool sameColumn = Mathf.Abs(r.anchoredPosition.x - play.anchoredPosition.x) < 1f;
+            float gap = play.anchoredPosition.y - r.anchoredPosition.y;
+            if (!sameColumn || gap <= 0f) continue;
+            below.Add(r);
+            spacing = Mathf.Min(spacing, gap); // distance to the next button = one slot
+        }
+        if (below.Count == 0) spacing = 100f;
+
+        foreach (RectTransform r in below) r.anchoredPosition -= new Vector2(0f, spacing);
+        return play.anchoredPosition - new Vector2(0f, spacing);
+    }
+
     private static Button FindByName(string objectName)
     {
-        Button[] all = FindObjectsByType<Button>(FindObjectsInactive.Include, FindObjectsSortMode.None);
+        Button[] all = FindObjectsByType<Button>(FindObjectsInactive.Include);
         for (int i = 0; i < all.Length; i++)
             if (all[i].gameObject.name == objectName) return all[i];
         return null;
