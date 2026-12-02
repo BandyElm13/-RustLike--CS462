@@ -1,121 +1,121 @@
 using UnityEngine;
 
 /// <summary>
-/// Red see-through overlay on an enemy when it's shot: adds a transparent material on top of
-/// each of its renderers, fades it out over Duration (fast at first), then removes it.
-/// Added automatically by EnemyStats; uses Resources/HitFlash.mat unless another is assigned.
+/// Red flash on an enemy when it's shot. Tints EVERY material slot (every sub-mesh) of every
+/// mesh renderer on the enemy toward red and adds a red glow, then fades out over Duration.
+/// Uses MaterialPropertyBlocks per material slot, so shared materials are never modified and
+/// multi-material meshes flash on every part (the old extra-material overlay only covered the
+/// last sub-mesh). Added automatically by EnemyStats.
 /// </summary>
 public class EnemyHitFlash : MonoBehaviour
 {
-    [Tooltip("Transparent overlay material. Empty = Resources/HitFlash.")]
+    [Tooltip("Not needed any more (kept so existing prefabs don't lose data).")]
     [SerializeField] private Material flashMaterial;
-    [SerializeField] private Color flashColor = new Color(1f, 0.05f, 0.05f, 0.55f);
-    [Tooltip("Seconds until the overlay has fully faded.")]
+    [Tooltip("Flash colour. Alpha = how strongly the body is tinted at the peak.")]
+    [SerializeField] private Color flashColor = new Color(1f, 0.05f, 0.05f, 0.75f);
+    [Tooltip("Extra red glow at the peak (works on materials with Emission; harmless otherwise).")]
+    [SerializeField] private float glowIntensity = 2f;
+    [Tooltip("Seconds until the flash has fully faded.")]
     [SerializeField] private float duration = 1f;
     [Tooltip("Higher = drops off faster right after the hit (1 = linear).")]
     [SerializeField] private float fadeSharpness = 2.5f;
 
     private static readonly int BaseColorId = Shader.PropertyToID("_BaseColor");
     private static readonly int ColorId = Shader.PropertyToID("_Color");
+    private static readonly int EmissionId = Shader.PropertyToID("_EmissionColor");
 
-    private Renderer[] renderers;
-    private Material[][] originalMaterials;
-    private Material overlay;
+    private class Slot
+    {
+        public Renderer r; public int index;
+        public bool hasBase, hasColor, hasEmission;
+        public Color baseCol, col, emission;
+    }
+
+    private Slot[] slots = new Slot[0];
+    private MaterialPropertyBlock block;
     private float timer;
     private bool applied;
 
     private void Awake()
     {
-        if (flashMaterial == null) flashMaterial = Resources.Load<Material>("HitFlash");
-        if (flashMaterial == null) return;
+        block = new MaterialPropertyBlock();
+        Collect();
+    }
 
-        overlay = new Material(flashMaterial);
-        MakeTransparent(overlay);
-
-        // Meshes only; skip particles, lines and trails.
-        Renderer[] all = GetComponentsInChildren<Renderer>(true);
-        renderers = System.Array.FindAll(all, r => r is MeshRenderer || r is SkinnedMeshRenderer);
-        originalMaterials = new Material[renderers.Length][];
+    // Gathers every material slot of every mesh renderer (skips particles, lines, trails).
+    private void Collect()
+    {
+        var list = new System.Collections.Generic.List<Slot>();
+        foreach (Renderer r in GetComponentsInChildren<Renderer>(true))
+        {
+            if (!(r is MeshRenderer || r is SkinnedMeshRenderer)) continue;
+            Material[] mats = r.sharedMaterials;
+            for (int i = 0; i < mats.Length; i++)
+            {
+                Material m = mats[i];
+                if (m == null) continue;
+                var s = new Slot { r = r, index = i };
+                s.hasBase = m.HasProperty(BaseColorId);
+                s.hasColor = m.HasProperty(ColorId);
+                s.hasEmission = m.HasProperty(EmissionId);
+                if (s.hasBase) s.baseCol = m.GetColor(BaseColorId);
+                if (s.hasColor) s.col = m.GetColor(ColorId);
+                if (s.hasEmission)
+                {
+                    s.emission = m.IsKeywordEnabled("_EMISSION") ? m.GetColor(EmissionId) : Color.black;
+                }
+                list.Add(s);
+            }
+        }
+        slots = list.ToArray();
     }
 
     public void Flash()
     {
-        if (overlay == null) return;
+        if (slots.Length == 0) Collect();
         timer = duration;
-        if (!applied) Apply(true);
+        applied = true;
+        SetAmount(1f);
     }
 
     private void Update()
     {
         if (!applied) return;
-
         timer -= Time.deltaTime;
-        if (timer <= 0f)
-        {
-            Apply(false);
-            return;
-        }
-
+        if (timer <= 0f) { Clear(); return; }
         float t = Mathf.Clamp01(timer / Mathf.Max(0.01f, duration));
-        SetOverlayAlpha(Mathf.Pow(t, fadeSharpness));
+        SetAmount(Mathf.Pow(t, fadeSharpness));
     }
 
-    private void Apply(bool on)
+    private void SetAmount(float a)
     {
-        applied = on;
-        if (on) SetOverlayAlpha(1f);
+        float k = Mathf.Clamp01(flashColor.a * a);
+        Color red = new Color(flashColor.r, flashColor.g, flashColor.b, 1f);
+        Color glow = red * (glowIntensity * a);
 
-        for (int i = 0; i < renderers.Length; i++)
+        foreach (Slot s in slots)
         {
-            Renderer r = renderers[i];
-            if (r == null) continue;
-
-            if (on)
-            {
-                Material[] current = r.sharedMaterials;
-                originalMaterials[i] = current;
-                Material[] withOverlay = new Material[current.Length + 1];
-                current.CopyTo(withOverlay, 0);
-                withOverlay[current.Length] = overlay; // extra slot redraws the mesh on top
-                r.sharedMaterials = withOverlay;
-            }
-            else if (originalMaterials[i] != null)
-            {
-                r.sharedMaterials = originalMaterials[i];
-            }
+            if (s.r == null) continue;
+            s.r.GetPropertyBlock(block, s.index);
+            if (s.hasBase) { Color c = Color.Lerp(s.baseCol, red, k); c.a = s.baseCol.a; block.SetColor(BaseColorId, c); }
+            if (s.hasColor) { Color c = Color.Lerp(s.col, red, k); c.a = s.col.a; block.SetColor(ColorId, c); }
+            if (s.hasEmission) block.SetColor(EmissionId, s.emission + glow);
+            s.r.SetPropertyBlock(block, s.index);
         }
     }
 
-    private void SetOverlayAlpha(float alpha)
+    private void Clear()
     {
-        Color c = flashColor;
-        c.a *= alpha;
-        if (overlay.HasProperty(BaseColorId)) overlay.SetColor(BaseColorId, c);
-        if (overlay.HasProperty(ColorId)) overlay.SetColor(ColorId, c);
-    }
-
-    // Force URP Unlit transparent/alpha-blended settings, in case the asset is changed.
-    private static void MakeTransparent(Material m)
-    {
-        m.SetFloat("_Surface", 1f);
-        m.SetFloat("_Blend", 0f);
-        m.SetFloat("_SrcBlend", (float)UnityEngine.Rendering.BlendMode.SrcAlpha);
-        m.SetFloat("_DstBlend", (float)UnityEngine.Rendering.BlendMode.OneMinusSrcAlpha);
-        m.SetFloat("_SrcBlendAlpha", (float)UnityEngine.Rendering.BlendMode.One);
-        m.SetFloat("_DstBlendAlpha", (float)UnityEngine.Rendering.BlendMode.OneMinusSrcAlpha);
-        m.SetFloat("_ZWrite", 0f);
-        m.EnableKeyword("_SURFACE_TYPE_TRANSPARENT");
-        m.SetOverrideTag("RenderType", "Transparent");
-        m.renderQueue = (int)UnityEngine.Rendering.RenderQueue.Transparent;
+        applied = false;
+        foreach (Slot s in slots)
+        {
+            if (s.r == null) continue;
+            s.r.SetPropertyBlock(null, s.index);
+        }
     }
 
     private void OnDisable()
     {
-        if (applied) Apply(false);
-    }
-
-    private void OnDestroy()
-    {
-        if (overlay != null) Destroy(overlay);
+        if (applied) Clear();
     }
 }
