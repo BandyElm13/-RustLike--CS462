@@ -35,6 +35,10 @@ public class RustLikeSaveData
     public int score;
     public float runTime;
 
+    // hotbar (static in PowerupInventory): one entry per slot, PowerupType number or -1 = empty.
+    // Older saves don't have it and load with an empty hotbar.
+    public List<int> hotbar = new List<int>();
+
     // ship (ShipState statics)
     public string shipPlanet = "";
     public float fuel = -1f;
@@ -243,6 +247,7 @@ public class GameSaveSystem : MonoBehaviour
         d.maxEnergy = PlayerShooting.maxEnergy;
         d.score = EnemyStats.currentScore;
         d.runTime = RunTimer.Elapsed;
+        d.hotbar = PowerupInventory.SaveSlots();
 
         // ship
         d.shipPlanet = ShipState.CurrentPlanetName ?? "";
@@ -325,6 +330,7 @@ public class GameSaveSystem : MonoBehaviour
             ShipState.SetOrbitAngle(d.orbitNames[i], d.orbitAngles[i]);
         EnemyStats.currentScore = d.score;
         RunTimer.ResetRun();
+        PowerupInventory.LoadSlots(d.hotbar); // before the scene loads, so the new Player starts with them
 
         // Normal time/audio for the new scene.
         Time.timeScale = 1f;

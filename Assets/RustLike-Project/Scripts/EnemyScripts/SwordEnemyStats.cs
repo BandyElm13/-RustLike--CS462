@@ -5,6 +5,8 @@ using UnityEngine;
 /// Chases the player; swing only inside attack range, once per range entry.
 /// Rearms after leaving range (+ exit slop). Pending entry kept if swing is busy.
 /// Hit applies once when EnemyAnimations reports the hit fraction (no anim events).
+/// Smart AI (EnemyStats "Smart AI" on): swings again if you stay in reach, and after landing a hit
+/// it hops back for a moment, then comes in again (hit-and-run). Damage uses the Difficulty multiplier.
 /// </summary>
 public class SwordEnemyStats : EnemyStats
 {
@@ -19,6 +21,10 @@ public class SwordEnemyStats : EnemyStats
     [SerializeField] private float hitRangeSlop = 0.4f;
     [Tooltip("Fallback if attack clip never completes (unlock only; hit still needs fraction or mid-timeout).")]
     [SerializeField] private float swingTimeout = 2.0f;
+    [Tooltip("Smart AI: seconds before swinging again if the player stays in reach (Attack Rate multiplier speeds it up).")]
+    [SerializeField] private float reswingDelay = 0.9f;
+    [Tooltip("Smart AI: seconds it backs off after landing a hit, before re-engaging (0 = never).")]
+    [SerializeField] private float backOffAfterHit = 0.5f;
 
     private bool inRange;
     private bool attackArmed = true;
@@ -26,6 +32,7 @@ public class SwordEnemyStats : EnemyStats
     private bool swinging;
     private bool hitApplied;
     private float swingStartedTime;
+    private float nextReswingTime;
 
     private void Reset()
     {
@@ -76,6 +83,10 @@ public class SwordEnemyStats : EnemyStats
 
         if (inRange)
             TryStartPending();
+
+        // Smart AI: don't let the player stand in reach for free after one swing.
+        if (SmartAI && inRange && !swinging && !pendingSlash && Time.time >= nextReswingTime)
+            TryBeginSwing();
 
         if (swinging)
             TickSwing(dist);
@@ -140,13 +151,17 @@ public class SwordEnemyStats : EnemyStats
             hitApplied = true; // one opportunity per swing
             if (Procedural != null) Procedural.PlayStrike(); // lunge on the hit frame
             if (dist <= attackRange + hitRangeSlop && PlayerAlive())
-                playerStats.takeDamage(exampleDamage);
+            {
+                playerStats.takeDamage(ScaledDamage(exampleDamage));
+                if (SmartAI && backOffAfterHit > 0f) BackOff(backOffAfterHit);
+            }
         }
 
         if (done)
         {
             swinging = false;
             movementLocked = false;
+            nextReswingTime = Time.time + ScaledInterval(reswingDelay);
             if (Procedural != null) Procedural.EndAttack();
             if (enemyAnimations != null)
                 enemyAnimations.EnsureIdle();
