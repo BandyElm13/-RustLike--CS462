@@ -9,7 +9,7 @@ using UnityEngine.SceneManagement;
 /// If Play is pressed in a scene that has no AudioManager (e.g. testing a planet directly),
 /// the prefab is loaded from Resources/Global_Audio_Manager so music still works.
 ///
-/// States: menustart, wavestart, ambientstart, player_death_theme, stop.
+/// States: menustart, wavestart, ambientstart, dungeonstart, player_death_theme, stop.
 /// </summary>
 public class AudioManager : MonoBehaviour
 {
@@ -18,10 +18,11 @@ public class AudioManager : MonoBehaviour
     [Header("Audio Source")]
     [SerializeField] private AudioSource musicSource;
 
-    [Header("Music Library (Drag your 3 MP3s Here)")]
+    [Header("Music Library")]
     public AudioClip menuTheme;
     public AudioClip waveTheme;
-    public AudioClip ambientTheme; // Changed from finalTheme to ambientTheme!
+    public AudioClip ambientTheme;
+    public AudioClip dungeonTheme;
     public AudioClip player_death_theme;
 
     [System.Serializable]
@@ -39,7 +40,7 @@ public class AudioManager : MonoBehaviour
         new SceneMusic { sceneName = "Main Menu", musicState = "menustart" },
         new SceneMusic { sceneName = "Hub", musicState = "ambientstart" },
         new SceneMusic { sceneName = "Planet-1-RobotWorld", musicState = "wavestart" },
-        new SceneMusic { sceneName = "Dungeon", musicState = "ambientstart" }, //update to dungon theme
+        new SceneMusic { sceneName = "Dungeon", musicState = "dungeonstart" },
         new SceneMusic { sceneName = "DeathScene", musicState = "player_death_theme" },
     };
 
@@ -118,8 +119,11 @@ public class AudioManager : MonoBehaviour
             case "wavestart":
                 selectedClip = waveTheme;
                 break;
-            case "ambientstart": // Matches your new ambient situation trigger!
+            case "ambientstart":
                 selectedClip = ambientTheme;
+                break;
+            case "dungeonstart":
+                selectedClip = dungeonTheme;
                 break;
             case "player_death_theme":
                 selectedClip = player_death_theme;
@@ -135,7 +139,7 @@ public class AudioManager : MonoBehaviour
                 return;
         }
 
-        // No clip assigned for this state yet (e.g. ambientTheme for the Dungeon):
+        // No clip assigned for this state yet:
         // keep whatever is playing instead of going silent. Expected, so no warning.
         if (selectedClip == null) return;
 
