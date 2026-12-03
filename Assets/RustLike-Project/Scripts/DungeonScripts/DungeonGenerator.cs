@@ -68,7 +68,7 @@ namespace ProceduralDungeons
             ClearDungeon();
 
             GeneratedSeed = settings.useRandomSeed
-                ? UnityEngine.Random.Range(int.MinValue, int.MaxValue)
+                ? DungeonRunState.GetOrCreateSeed()
                 : settings.seed;
 
             System.Random random = new System.Random(GeneratedSeed);
@@ -510,10 +510,20 @@ namespace ProceduralDungeons
 
                     if (closedDoorPrefab != null)
                     {
+                        // Instantiate(
+                        //     closedDoorPrefab,
+                        //     connection.transform.position,
+                        //     connection.transform.rotation,
+                        //     pair.Value.transform
+                        // );
+                        Quaternion doorRotation = connection.transform.rotation *
+                            Quaternion.Euler(0f, 90f, 0f);
+
                         Instantiate(
                             closedDoorPrefab,
-                            connection.transform.position,
-                            connection.transform.rotation,
+                            //connection.transform.position,
+                            connection.transform.position - Vector3.up * 1f,
+                            doorRotation,
                             pair.Value.transform
                         );
                     }

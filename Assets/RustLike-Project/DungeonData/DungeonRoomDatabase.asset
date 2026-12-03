@@ -15,4 +15,4 @@ MonoBehaviour:
   rooms:
   - {fileID: 11400000, guid: 8c6c3170b5ee6a14799369c15f3e9d70, type: 2}
   - {fileID: 11400000, guid: 6ebe7bf0f1d57d94390967cd1e682fb2, type: 2}
-  - {fileID: 11400000, guid: 3104b54881665fc4386da5ec35e8223e, type: 2}
+  - {fileID: 11400000, guid: d6c34687e077d7a4387068a57a8f422c, type: 2}

@@ -12,7 +12,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: f2b5edaf1036b284b9b08fe13f6738a7, type: 3}
   m_Name: DungeonSettings
   m_EditorClassIdentifier: Assembly-CSharp::ProceduralDungeons.DungeonSettings
-  roomCount: 20
-  roomSpacing: {x: 15, y: 15}
+  roomCount: 10
+  roomSpacing: {x: 30, y: 30}
   useRandomSeed: 1
   seed: 12345
