@@ -49,6 +49,7 @@ MonoBehaviour:
   menuTheme: {fileID: 8300000, guid: 3f247fabc2dc2be4382787736d897c19, type: 3}
   waveTheme: {fileID: 8300000, guid: 2165668b388e0ef4ea0408382aa698d8, type: 3}
   ambientTheme: {fileID: 8300000, guid: 69d1843f815b2a742a74f45c41272e03, type: 3}
+  dungeonTheme: {fileID: 8300000, guid: ec7fabc487d49944782289a00432595b, type: 3}
   player_death_theme: {fileID: 8300000, guid: 34336501e77cfca4b9a0042fb9d7f3cd, type: 3}
   sceneMusic:
   - sceneName: Main Menu
@@ -56,7 +57,7 @@ MonoBehaviour:
   - sceneName: Planet-1-RobotWorld
     musicState: wavestart
   - sceneName: Dungeon
-    musicState: ambientstart
+    musicState: dungeonstart
   - sceneName: DeathScene
     musicState: player_death_theme
   - sceneName: Hub
