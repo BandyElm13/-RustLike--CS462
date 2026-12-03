@@ -37,6 +37,16 @@ public class FirstPersonController : MonoBehaviour
     [Tooltip("Small push into the ground while walking, so you follow hills down instead of launching off them.")]
     public float groundStick = 2f;
 
+    [Header("Anti-fling (slopes and momentum)")]
+    [Tooltip("ON: running up slopes / jumping off them can't build extra upward speed and fling you onto roofs. Turn OFF for the old behaviour.")]
+    public bool limitSlopeLaunch = true;
+    [Tooltip("Fastest you may move upward (units/sec) when you leave the ground WITHOUT jumping, e.g. running off the top of a slope.")]
+    public float maxSlopeLaunchSpeed = 2.5f;
+    [Tooltip("How much speed you lose walking UP a slope: 0 = none, 0.5 = half speed on the steepest walkable slope.")]
+    [Range(0f, 0.9f)] public float uphillSlowdown = 0.45f;
+    [Tooltip("Seconds after a jump during which the ground check is ignored, so the jump can leave the ground.")]
+    public float jumpGroundIgnoreTime = 0.15f;
+
     [Header("Look")]
     [Tooltip("Mouse look sensitivity.")]
     public float lookSensitivity = 2f;
@@ -94,6 +104,9 @@ public class FirstPersonController : MonoBehaviour
     private float currentRoll;   // smoothed strafe tilt
     private float baseFov;
     private bool jumpRequested;  // set on jump press, consumed in FixedUpdate
+    private bool rising;         // going up because of a real jump (until the top of the arc)
+    private float jumpLaunchSpeed; // upward speed that jump gave; you can never go up faster than this
+    private float lastJumpTime = -10f;
 
     private void Awake()
     {
@@ -192,25 +205,48 @@ public class FirstPersonController : MonoBehaviour
 
         bool jump = jumpRequested && IsGrounded;
         jumpRequested = false;
+        bool justJumped = Time.time - lastJumpTime < jumpGroundIgnoreTime;
 
         if (jump)
         {
             // Launch along "up" with the speed needed to reach jumpHeight under current gravity.
+            // The jump REPLACES any upward speed you already had (from running up a slope), it never adds to it.
             fallSpeed = Mathf.Sqrt(2f * gravityBody.CurrentGravity * jumpHeight * JumpMultiplier);
+            jumpLaunchSpeed = fallSpeed;
+            rising = true;
+            lastJumpTime = Time.time;
             Jumped?.Invoke();
             rb.linearVelocity = wish + up * fallSpeed;
         }
-        else if (IsGrounded && fallSpeed <= 0.1f)
+        else if (IsGrounded && (limitSlopeLaunch ? !justJumped : fallSpeed <= 0.1f))
         {
             // Walk along the ground's surface: up hills instead of into them,
             // and down hills instead of flying off the top.
+            // (Anti-fling: while standing on ground we ALWAYS follow it, so bumping into a slope
+            //  can't stack up hidden upward speed from frame to frame.)
+            rising = false;
             Vector3 along = Vector3.ProjectOnPlane(wish, groundNormal);
-            if (along.sqrMagnitude > 0.0001f) along = along.normalized * wish.magnitude;
+            if (along.sqrMagnitude > 0.0001f)
+            {
+                along = along.normalized * wish.magnitude;
+                if (limitSlopeLaunch && Vector3.Dot(along, up) > 0f && maxSlopeAngle > 0f)
+                {
+                    // Going uphill: slower the steeper it is (like a real person).
+                    float steep = Mathf.Clamp01(Vector3.Angle(groundNormal, up) / maxSlopeAngle);
+                    along *= 1f - uphillSlowdown * steep;
+                }
+            }
             rb.linearVelocity = along - groundNormal * groundStick;
         }
         else
         {
             // Airborne (or rising from a jump): keep gravity's vertical component.
+            if (limitSlopeLaunch && fallSpeed > 0f)
+            {
+                if (!rising) fallSpeed = Mathf.Min(fallSpeed, maxSlopeLaunchSpeed);   // ran off a slope: small hop only
+                else fallSpeed = Mathf.Min(fallSpeed, jumpLaunchSpeed);            // after a jump: never faster than the jump
+            }
+            if (fallSpeed <= 0f) rising = false; // top of the arc
             rb.linearVelocity = wish + up * fallSpeed;
         }
     }

@@ -3383,10 +3383,84 @@ PrefabInstance:
     m_RemovedComponents: []
     m_RemovedGameObjects: []
     m_AddedGameObjects: []
-    m_AddedComponents: []
+    m_AddedComponents:
+    - targetCorrespondingSourceObject: {fileID: 1869798136155901907, guid: 3b8da8ee6894c1c4495d4537d55d87e6, type: 3}
+      insertIndex: -1
+      addedObject: {fileID: 1763491957230702154}
+    - targetCorrespondingSourceObject: {fileID: 1869798136155901907, guid: 3b8da8ee6894c1c4495d4537d55d87e6, type: 3}
+      insertIndex: -1
+      addedObject: {fileID: 8133692604662572199}
   m_SourcePrefab: {fileID: 100100000, guid: 3b8da8ee6894c1c4495d4537d55d87e6, type: 3}
 --- !u!224 &1774258209019432087 stripped
 RectTransform:
   m_CorrespondingSourceObject: {fileID: 5026164623711248738, guid: 3b8da8ee6894c1c4495d4537d55d87e6, type: 3}
   m_PrefabInstance: {fileID: 6728351904417263093}
   m_PrefabAsset: {fileID: 0}
+--- !u!1 &4948667740129829414 stripped
+GameObject:
+  m_CorrespondingSourceObject: {fileID: 1869798136155901907, guid: 3b8da8ee6894c1c4495d4537d55d87e6, type: 3}
+  m_PrefabInstance: {fileID: 6728351904417263093}
+  m_PrefabAsset: {fileID: 0}
+--- !u!114 &1763491957230702154
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 4948667740129829414}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: f1f395fbdf1d7ed46b9c8ad35a5cd3d0, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::MinimapHUD
+  position: {x: -12, y: 12}
+  mapSize: 164
+  title: Map
+  orange: {r: 1, g: 0.4745098, b: 0, a: 1}
+  housingColor: {r: 0.09803922, g: 0.09803922, b: 0.105882354, a: 1}
+  enemyColor: {r: 1, g: 0.15686275, b: 0.11764706, a: 1}
+  mapTint: {r: 1, g: 0.86, b: 0.7, a: 1}
+  backgroundColor: {r: 0.05, g: 0.03, b: 0.02, a: 1}
+  customFont: {fileID: 0}
+  hologramTint: {r: 1, g: 0.5372549, b: 0, a: 1}
+  bracketColor: {r: 1, g: 0.82, b: 0.5, a: 1}
+  scanlineOpacity: 0.1
+  scanlinePeriod: 4
+  scanlineScroll: 14
+  bracketLength: 14
+  bracketThickness: 2.5
+  playerMarkerSize: 16
+  enemyDotSize: 7
+  offMapEnemyAlpha: 0.4
+  textureSize: 256
+  planetFill: 1.1
+  rotateWithPlayer: 1
+  mapLayers:
+    serializedVersion: 2
+    m_Bits: 4294967263
+  flatScenes: 1
+  flatViewRadius: 30
+  flatCeilingCut: 2.5
+--- !u!114 &8133692604662572199
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 4948667740129829414}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: d99ffad3a2845b744aad5d9d0d97db1f, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::WaveCounterHUD
+  position: {x: -12, y: 219}
+  width: 180
+  bodyHeight: 21
+  title: Wave
+  showEnemiesInDungeon: 1
+  dungeonTitle: Enemies
+  waveFontSize: 22
+  detailScale: 0.65
+  orange: {r: 1, g: 0.4745098, b: 0, a: 1}
+  housingColor: {r: 0.09803922, g: 0.09803922, b: 0.105882354, a: 1}
+  customFont: {fileID: 0}

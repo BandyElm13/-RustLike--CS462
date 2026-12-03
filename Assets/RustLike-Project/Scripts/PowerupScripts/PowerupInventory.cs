@@ -8,11 +8,16 @@ using UnityEngine.UI;
 ///  - Near a powerup (within Grab Range): "G to Grab X". G plays Grank's grab animation, removes the
 ///    powerup from the world and puts it in the first free hotbar slot.
 ///  - The hotbar (10 slots, keys 1-0) slides up from the bottom once you hold anything.
-///  - Pressing a slot's key selects it (again to deselect). If it holds a powerup: "F to Use X". F plays the insert
+///  - Pressing a slot's key selects it (again to deselect), or scroll the mouse wheel to step through the slots
+///    (wraps around). If it holds a powerup: "F to Use X". F plays the insert
 ///    animation, empties the slot and equips it. Only Max Equipped (3) can be equipped at once;
 ///    call Unequip(type) when a powerup ends to free its spot (and its USB on the arm).
 /// G only works near a powerup and F only with a selected, filled slot. Both wait while the hands are
 /// busy, the game is paused, or the player is dead. UI is drawn in the style of Bandy's pause menu.
+///
+/// The hotbar's contents are static, like the score and run time: every scene builds a new Player
+/// (planet, dungeon, hub), and they all share the same 10 slots, so picked-up powerups come with you
+/// into the dungeon and back. PressPlay calls ResetRun() for a new run; GameSaveSystem saves/loads them.
 /// </summary>
 public class PowerupInventory : MonoBehaviour
 {
@@ -23,6 +28,10 @@ public class PowerupInventory : MonoBehaviour
     [SerializeField] private KeyCode useKey = KeyCode.F;
     [Tooltip("How close (world units) the player must be to a powerup to grab it.")]
     [SerializeField] private float grabRange = 3f;
+    [Tooltip("Mouse scroll wheel steps through the hotbar slots (wraps around). Number keys still work.")]
+    [SerializeField] private bool scrollSelectsSlot = true;
+    [Tooltip("Flip the scroll direction (off: scroll down = next slot to the right).")]
+    [SerializeField] private bool invertScroll = false;
     [Tooltip("How many used powerups can be equipped (inserted into the arm) at once. Call Unequip to free a spot.")]
     [SerializeField] private int maxEquipped = 3;
 
@@ -38,7 +47,39 @@ public class PowerupInventory : MonoBehaviour
     /// <summary>Raised when a powerup is picked up (G).</summary>
     public static event Action<PowerupType> PowerupGrabbed;
 
-    private readonly PowerupType?[] slots = new PowerupType?[SlotCount];
+    // Static so the hotbar carries over between scenes (each scene has its own Player).
+    private static readonly PowerupType?[] slots = new PowerupType?[SlotCount];
+
+    /// <summary>New run: empty hotbar. Called by PressPlay (and automatically when Play is pressed in the editor).</summary>
+    public static void ResetRun()
+    {
+        for (int i = 0; i < SlotCount; i++) slots[i] = null;
+    }
+
+    [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+    private static void ResetOnPlay() => ResetRun();
+
+    /// <summary>Hotbar for a save file: one entry per slot, the PowerupType number or -1 for empty.</summary>
+    public static System.Collections.Generic.List<int> SaveSlots()
+    {
+        var list = new System.Collections.Generic.List<int>(SlotCount);
+        for (int i = 0; i < SlotCount; i++) list.Add(slots[i].HasValue ? (int)slots[i].Value : -1);
+        return list;
+    }
+
+    /// <summary>Put a saved hotbar back (see SaveSlots). Unknown numbers are skipped.</summary>
+    public static void LoadSlots(System.Collections.Generic.List<int> saved)
+    {
+        ResetRun();
+        if (saved == null) return;
+        for (int i = 0; i < SlotCount && i < saved.Count; i++)
+            if (saved[i] >= 0 && System.Enum.IsDefined(typeof(PowerupType), saved[i]))
+                slots[i] = (PowerupType)saved[i];
+
+        // If a Player already exists (loading into the same scene), redraw its hotbar.
+        foreach (PowerupInventory inv in FindObjectsByType<PowerupInventory>())
+            if (inv.hotbar != null) inv.RefreshSlots();
+    }
     private int selected = -1;
     private readonly System.Collections.Generic.List<PowerupType> equipped =
         new System.Collections.Generic.List<PowerupType>();
@@ -118,6 +159,20 @@ public class PowerupInventory : MonoBehaviour
                 if (!Input.GetKeyDown(SlotKeys[i])) continue;
 
                 selected = selected == i ? -1 : i;
+                Play(selectSound);
+                RefreshSlots();
+            }
+
+            // --- mouse wheel: next / previous slot, wrapping around (only while the hotbar is showing)
+            float wheel = scrollSelectsSlot ? Input.GetAxis("Mouse ScrollWheel") : 0f;
+            if (Mathf.Abs(wheel) > 0.001f && HasAny())
+            {
+                int step = wheel < 0f ? 1 : -1;      // scroll down = next slot (to the right)
+                if (invertScroll) step = -step;
+
+                if (selected < 0) selected = step > 0 ? 0 : SlotCount - 1;
+                else selected = (selected + step + SlotCount) % SlotCount;
+
                 Play(selectSound);
                 RefreshSlots();
             }

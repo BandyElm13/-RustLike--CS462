@@ -97,6 +97,10 @@ public class WaveManager : MonoBehaviour
     public int CurrentWave => currentWave;
     public int EnemiesAlive => enemiesAlive;
 
+    public int EnemiesRemaining => Mathf.Max(0, enemiesAlive) + Mathf.Max(0, enemiesToSpawn);
+    public bool IsBetweenWaves => waitingForNextWave;
+    public float TimeUntilNextWave => waitingForNextWave ? Mathf.Max(0f, waveTimer) : 0f;
+
     private void Awake()
     {
         ValidatePrefabs();

@@ -6,6 +6,9 @@ using UnityEngine;
 /// hitscan on an interval while still visible. Do not fire during the aim clip.
 /// Lose sight: release pose, resume wander/chase. Re-acquire plays aim once again.
 /// Weapon is part of the model — no separate weapon scripts.
+/// Smart AI (EnemyStats "Smart AI" on): keeps strafing / circling the player while aiming and firing
+/// instead of standing still, backs up if the player gets too close, and holds its Preferred Range.
+/// Damage and fire rate use the Difficulty multipliers on EnemyStats.
 /// </summary>
 public class GunEnemyStats : EnemyStats
 {
@@ -26,6 +29,10 @@ public class GunEnemyStats : EnemyStats
     [SerializeField] private LayerMask losAndHitscanMask = ~0;
     [Tooltip("Max seconds to wait for aim clip before forcing hold (unlock fallback only).")]
     [SerializeField] private float aimTimeout = 2.5f;
+    [Tooltip("Smart AI: distance it likes to fight from, as a fraction of Sight Range (it circles there).")]
+    [SerializeField, Range(0.2f, 1f)] private float preferredRangeFraction = 0.6f;
+    [Tooltip("Smart AI: keep moving (strafe) while aiming and shooting.")]
+    [SerializeField] private bool strafeWhileShooting = true;
 
     public GunPhase Phase { get; private set; } = GunPhase.Idle;
 
@@ -49,6 +56,11 @@ public class GunEnemyStats : EnemyStats
         losAndHitscanMask = ~0;
     }
 
+    protected override void OnEnemyStart()
+    {
+        strafeWhileLocked = strafeWhileShooting;
+    }
+
     protected override void TickCombat()
     {
         if (!PlayerAlive())
@@ -62,6 +74,8 @@ public class GunEnemyStats : EnemyStats
         bool seesPlayer = inSightRange && HasLineOfSight(eyeHeight, losAndHitscanMask, muzzle);
 
         facePlayer = seesPlayer || Phase != GunPhase.Idle;
+        // Smart AI: hold a fighting distance only while it can see you; otherwise come find you.
+        preferredRange = seesPlayer ? sightRange * preferredRangeFraction : 0f;
 
         if (seesPlayer)
         {
@@ -88,7 +102,7 @@ public class GunEnemyStats : EnemyStats
                 if (Time.time >= nextFireTime)
                 {
                     TryHitscan();
-                    nextFireTime = Time.time + fireInterval;
+                    nextFireTime = Time.time + ScaledInterval(fireInterval);
                 }
             }
         }
@@ -136,7 +150,7 @@ public class GunEnemyStats : EnemyStats
         // Live LOS required at fire time (occlusion / out of range cancels the shot)
         if (!HasLineOfSight(eyeHeight, losAndHitscanMask, muzzle)) return;
         if (Procedural != null) Procedural.PlayShot(); // per-shot recoil (EnemyProceduralAnimator)
-        playerStats.takeDamage(exampleDamage);
+        playerStats.takeDamage(ScaledDamage(exampleDamage));
     }
 
     protected override void OnDrawGizmosSelected()

@@ -16,8 +16,13 @@ public class HubNoCombat : MonoBehaviour
     [Tooltip("Keep the crosshair dot (used to aim at the Hub's screens and buttons).")]
     [SerializeField] private bool keepCrosshair = true;
 
+    
+
     private void Start()
     {
+        Disable<WaveCounterHUD>();
+        Disable<MinimapHUD>();
+        
         if (player == null) player = GameObject.FindGameObjectWithTag("Player");
         if (player == null) return;
 

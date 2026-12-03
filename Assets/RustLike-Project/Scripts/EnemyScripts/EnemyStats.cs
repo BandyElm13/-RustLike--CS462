@@ -7,6 +7,12 @@ using UnityEngine;
 ///
 /// Old EnemyAi.cs in the repo still compiles on its own; remove the EnemyAi *component*
 /// from prefabs (and optionally delete the script later) so locomotion is not doubled.
+///
+/// Difficulty: the "Difficulty" multipliers below scale the prefab's own Health / Speed / Damage /
+/// Attack Rate when the enemy spawns (1 = the old values). Smart AI: predicts where the player is
+/// going, flanks instead of walking in a straight line, weaves when the player aims at it, spreads
+/// out from other enemies, sidesteps when stuck, chases whoever shot it, backs off when badly hurt
+/// and then re-engages. Turn "Smart AI" off on a prefab to get the old straight-line chase.
 /// </summary>
 [RequireComponent(typeof(GravityBody))]
 [RequireComponent(typeof(Rigidbody))]
@@ -45,6 +51,42 @@ public class EnemyStats : MonoBehaviour
     public Vector2 wanderInterval = new Vector2(2f, 5f);
     [Range(0f, 1f)] public float idleChance = 0.25f;
 
+    [Header("Difficulty (multiplies the values above; 1 = old behaviour)")]
+    [Tooltip("Max Health x this when the enemy spawns.")]
+    [SerializeField] protected float healthMultiplier = 1.5f;
+    [Tooltip("Wander and Chase speed x this.")]
+    [SerializeField] protected float speedMultiplier = 1.25f;
+    [Tooltip("Damage per hit (gun shot / sword swing) x this.")]
+    [SerializeField] protected float damageMultiplier = 1.2f;
+    [Tooltip("How often it attacks x this (1.2 = 20% faster shots / re-swings).")]
+    [SerializeField] protected float attackRateMultiplier = 1.2f;
+
+    [Header("Smart AI")]
+    [Tooltip("OFF = the old straight-line chase / stand-still shooting.")]
+    [SerializeField] protected bool smartAI = true;
+    [Tooltip("Seconds ahead it predicts where the player is running to (0 = aim at where they are now).")]
+    [SerializeField] protected float leadPlayerTime = 0.6f;
+    [Tooltip("Max degrees it swings out to the side to come at you from an angle (fades out up close).")]
+    [SerializeField] protected float flankAngle = 35f;
+    [Tooltip("Distance over which the flank angle fades to a straight charge.")]
+    [SerializeField] protected float flankFadeDistance = 10f;
+    [Tooltip("Side-to-side weaving strength while the player's crosshair is on it (0 = never weaves).")]
+    [SerializeField, Range(0f, 1.5f)] protected float dodgeStrength = 0.7f;
+    [Tooltip("Seconds between weave direction changes (randomised +-40%).")]
+    [SerializeField] protected float dodgeSwitchTime = 0.7f;
+    [Tooltip("Speed boost when it is close to its attack distance (last rush in).")]
+    [SerializeField] protected float closingBurst = 1.2f;
+    [Tooltip("Keep at least this far from other enemies so they don't stack in one line.")]
+    [SerializeField] protected float separationRadius = 2.5f;
+    [Tooltip("If it has barely moved for this long while trying to walk, it sidesteps around the obstacle.")]
+    [SerializeField] protected float stuckCheckTime = 0.75f;
+    [Tooltip("Seconds it keeps chasing after being shot, even from out of range.")]
+    [SerializeField] protected float aggroMemory = 8f;
+    [Tooltip("Below this fraction of health it backs off once, then comes back (0 = never).")]
+    [SerializeField, Range(0f, 1f)] protected float retreatHealthFraction = 0.3f;
+    [Tooltip("Seconds it backs off for (then re-engages).")]
+    [SerializeField] protected float retreatTime = 1.2f;
+
     public MoveState CurrentMoveState { get; private set; } = MoveState.Wander;
     public bool IsGrounded { get; private set; }
     public bool IsDead => isDead;
@@ -67,6 +109,37 @@ public class EnemyStats : MonoBehaviour
     private Vector3 wanderDir;
     private bool wanderIdle;
     private float nextWanderPick;
+
+    // smart AI state
+    private Rigidbody playerBody;
+    private FirstPersonController playerController;
+    private float flankSign = 1f;
+    private float weaveSign = 1f;
+    private float nextWeaveFlip;
+    private float strafeSign = 1f;
+    private float nextStrafeFlip;
+    private Vector3 stuckRefPos;
+    private float stuckRefTime;
+    private Vector3 sidestepDir;
+    private float sidestepUntil;
+    private float aggroUntil;
+    private float backOffUntil;
+    private bool retreatedOnce;
+
+    /// <summary>Subclass: while movementLocked (e.g. gun aiming/firing), circle-strafe instead of standing still.</summary>
+    protected bool strafeWhileLocked;
+    /// <summary>Subclass: preferred fighting distance (0 = walk up to Halt Distance). Gunners keep their range.</summary>
+    protected float preferredRange;
+    /// <summary>Fraction of chase speed used while strafing in combat.</summary>
+    protected float combatStrafeSpeed = 0.6f;
+
+    /// <summary>Damage after the Difficulty multiplier (at least 1).</summary>
+    protected int ScaledDamage(int baseDamage) => Mathf.Max(1, Mathf.CeilToInt(baseDamage * Mathf.Max(0.01f, damageMultiplier)));
+    /// <summary>Attack interval after the Difficulty multiplier (shorter = faster).</summary>
+    protected float ScaledInterval(float baseInterval) => baseInterval / Mathf.Max(0.1f, attackRateMultiplier);
+    /// <summary>Back away from the player for a moment (still facing them), then re-engage.</summary>
+    protected void BackOff(float seconds) => backOffUntil = Mathf.Max(backOffUntil, Time.time + seconds);
+    protected bool SmartAI => smartAI;
 
     /// <summary>Subclass: lock tangential walk (gun aim/hold). Turning may still happen.</summary>
     protected bool movementLocked;
@@ -112,6 +185,11 @@ public class EnemyStats : MonoBehaviour
 
     protected virtual void Start()
     {
+        // Difficulty multipliers (applied once, to this spawned copy only).
+        maxHealth = Mathf.Max(1, Mathf.RoundToInt(maxHealth * Mathf.Max(0.01f, healthMultiplier)));
+        wanderSpeed *= Mathf.Max(0.01f, speedMultiplier);
+        chaseSpeed *= Mathf.Max(0.01f, speedMultiplier);
+
         currentEnemyHealth = maxHealth;
         waveManager = FindAnyObjectByType<WaveManager>();
 
@@ -121,7 +199,17 @@ public class EnemyStats : MonoBehaviour
             if (p != null) player = p.transform;
         }
         if (player != null)
+        {
             playerStats = player.GetComponentInParent<PlayerStats>();
+            playerBody = player.GetComponentInParent<Rigidbody>();
+            playerController = player.GetComponentInParent<FirstPersonController>();
+        }
+
+        // Each enemy picks its own flank side / strafe side, so a group spreads around the player.
+        flankSign = Random.value < 0.5f ? -1f : 1f;
+        strafeSign = Random.value < 0.5f ? -1f : 1f;
+        stuckRefPos = transform.position;
+        stuckRefTime = Time.time;
 
         if (enemyAnimations != null)
             enemyAnimations.Bind(this);
@@ -132,10 +220,22 @@ public class EnemyStats : MonoBehaviour
 
     protected virtual void OnEnemyStart() { }
 
-    protected virtual void OnEnable() { }
+    // Every live enemy in the scene (any spawner: WaveManager, dungeon rooms, bosses).
+    // Read by MinimapHUD to draw enemy dots. Maintained in OnEnable/OnDisable below.
+    private static readonly System.Collections.Generic.List<EnemyStats> activeEnemies = new System.Collections.Generic.List<EnemyStats>();
+    public static System.Collections.Generic.IReadOnlyList<EnemyStats> ActiveEnemies => activeEnemies;
+
+    [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+    private static void ResetActiveEnemiesOnPlay() => activeEnemies.Clear();
+
+    protected virtual void OnEnable()
+    {
+        if (!activeEnemies.Contains(this)) activeEnemies.Add(this);
+    }
 
     protected virtual void OnDisable()
     {
+        activeEnemies.Remove(this);
         if (enemyAnimations != null)
             enemyAnimations.ForceReleaseHold();
     }
@@ -170,9 +270,10 @@ public class EnemyStats : MonoBehaviour
         }
 
         float dist = Vector3.Distance(pos, player.position);
-        if (CurrentMoveState == MoveState.Wander && dist <= detectRange)
+        bool aggro = smartAI && Time.time < aggroUntil;
+        if (CurrentMoveState == MoveState.Wander && (dist <= detectRange || aggro))
             CurrentMoveState = MoveState.Chase;
-        else if (CurrentMoveState == MoveState.Chase && dist > loseRange)
+        else if (CurrentMoveState == MoveState.Chase && dist > loseRange && !aggro)
         {
             CurrentMoveState = MoveState.Wander;
             PickWanderDirection();
@@ -181,6 +282,12 @@ public class EnemyStats : MonoBehaviour
 
     private void RunLocomotion(Vector3 pos, Vector3 up)
     {
+        if (smartAI)
+        {
+            RunSmartLocomotion(pos, up);
+            return;
+        }
+
         Vector3 moveDir = Vector3.zero;
         float speed = 0f;
 
@@ -219,29 +326,224 @@ public class EnemyStats : MonoBehaviour
         }
         else
         {
-            if (Time.time >= nextWanderPick) PickWanderDirection();
-            Vector3 w = Vector3.ProjectOnPlane(wanderDir, up);
-            if (w.sqrMagnitude > 0.0001f)
-            {
-                moveDir = w.normalized;
-                wanderDir = moveDir;
-                speed = wanderIdle ? 0f : wanderSpeed;
-            }
+            WanderStep(up, out moveDir, out speed);
         }
 
+        Quaternion aligned = TurnTowards(moveDir, up);
+        Vector3 fwd = Vector3.ProjectOnPlane(aligned * Vector3.forward, up).normalized;
+        ApplyVelocity(fwd * speed, up);
+    }
+
+    private void WanderStep(Vector3 up, out Vector3 moveDir, out float speed)
+    {
+        moveDir = Vector3.zero;
+        speed = 0f;
+        if (Time.time >= nextWanderPick) PickWanderDirection();
+        Vector3 w = Vector3.ProjectOnPlane(wanderDir, up);
+        if (w.sqrMagnitude > 0.0001f)
+        {
+            moveDir = w.normalized;
+            wanderDir = moveDir;
+            speed = wanderIdle ? 0f : wanderSpeed;
+        }
+    }
+
+    private Quaternion TurnTowards(Vector3 faceDir, Vector3 up)
+    {
         Quaternion rot = rb.rotation;
         Quaternion aligned = Quaternion.FromToRotation(rot * Vector3.up, up) * rot;
-        if (moveDir != Vector3.zero)
+        if (faceDir != Vector3.zero)
         {
-            Quaternion look = Quaternion.LookRotation(moveDir, up);
+            Quaternion look = Quaternion.LookRotation(faceDir, up);
             aligned = Quaternion.RotateTowards(aligned, look, turnSpeed * Time.fixedDeltaTime);
         }
         rb.MoveRotation(aligned);
+        return aligned;
+    }
 
-        Vector3 fwd = Vector3.ProjectOnPlane(aligned * Vector3.forward, up).normalized;
+    private void ApplyVelocity(Vector3 tangential, Vector3 up)
+    {
         float fallSpeed = Vector3.Dot(rb.linearVelocity, up);
         if (IsGrounded && fallSpeed <= 0f) fallSpeed = -groundStick;
-        rb.linearVelocity = fwd * speed + up * fallSpeed;
+        rb.linearVelocity = tangential + up * fallSpeed;
+    }
+
+    // ------------------------------------------------------------------ smart AI
+
+    private void RunSmartLocomotion(Vector3 pos, Vector3 up)
+    {
+        Vector3 faceDir = Vector3.zero;
+        Vector3 move = Vector3.zero;   // desired tangential velocity
+
+        Vector3 toPlayer = player != null ? Vector3.ProjectOnPlane(player.position - pos, up) : Vector3.zero;
+        bool hasDir = toPlayer.sqrMagnitude > 0.0001f;
+        Vector3 playerDir = hasDir ? toPlayer.normalized : Vector3.zero;
+        float dist = player != null ? Vector3.Distance(pos, player.position) : float.MaxValue;
+        Vector3 side = Vector3.Cross(up, playerDir); // to the enemy's left/right around the player
+
+        bool backingOff = Time.time < backOffUntil && player != null && hasDir;
+
+        if (movementLocked)
+        {
+            // Aiming / shooting: face the player, and keep moving so it isn't a sitting duck.
+            if (facePlayer && hasDir) faceDir = playerDir;
+            if (strafeWhileLocked && hasDir)
+                move = CombatStrafe(dist, playerDir, side) * chaseSpeed * combatStrafeSpeed;
+        }
+        else if (backingOff)
+        {
+            // Step back while still facing the player (dodging a bit), then come back.
+            faceDir = playerDir;
+            move = (-playerDir + side * strafeSign * 0.6f).normalized * chaseSpeed * 0.85f;
+        }
+        else if (CurrentMoveState == MoveState.Chase && player != null && hasDir)
+        {
+            float halt = GetHaltDistance();
+            if (preferredRange > halt && dist <= preferredRange)
+            {
+                // Ranged enemy already in its range: circle and keep distance.
+                faceDir = playerDir;
+                move = CombatStrafe(dist, playerDir, side) * chaseSpeed * combatStrafeSpeed;
+            }
+            else if (dist > halt)
+            {
+                // Head for where the player WILL be, coming in from an angle.
+                Vector3 target = player.position;
+                if (playerBody != null && leadPlayerTime > 0f)
+                {
+                    Vector3 pv = Vector3.ProjectOnPlane(playerBody.linearVelocity, up);
+                    float t = Mathf.Min(leadPlayerTime, dist / Mathf.Max(1f, chaseSpeed));
+                    target += Vector3.ClampMagnitude(pv * t, dist * 0.75f);
+                }
+                Vector3 toTarget = Vector3.ProjectOnPlane(target - pos, up);
+                Vector3 dir = toTarget.sqrMagnitude > 0.0001f ? toTarget.normalized : playerDir;
+
+                float fade = flankFadeDistance > 0.01f ? Mathf.Clamp01((dist - halt) / flankFadeDistance) : 0f;
+                dir = Quaternion.AngleAxis(flankSign * flankAngle * fade, up) * dir;
+
+                if (PlayerAimingAtMe(pos))
+                    dir = (dir + Vector3.Cross(up, dir) * WeaveSign() * dodgeStrength).normalized;
+
+                float speed = chaseSpeed;
+                if (dist < halt + 4f) speed *= Mathf.Max(1f, closingBurst);
+                move = dir * speed;
+                faceDir = facePlayer ? playerDir : dir;
+            }
+            else
+            {
+                // In attack reach: face the player; weave if being aimed at.
+                faceDir = playerDir;
+                if (PlayerAimingAtMe(pos))
+                    move = side * WeaveSign() * dodgeStrength * chaseSpeed * 0.5f;
+            }
+        }
+        else
+        {
+            WanderStep(up, out Vector3 wDir, out float wSpeed);
+            faceDir = wDir;
+            move = wDir * wSpeed;
+        }
+
+        if (move.sqrMagnitude > 0.01f)
+        {
+            float maxSpeed = move.magnitude;
+            move += Separation(pos, up) * maxSpeed;
+            move = Vector3.ClampMagnitude(move, maxSpeed);
+            move = AvoidStuck(pos, up, move);
+        }
+        else
+        {
+            stuckRefPos = pos;
+            stuckRefTime = Time.time;
+        }
+
+        if (faceDir == Vector3.zero && move.sqrMagnitude > 0.01f) faceDir = move.normalized;
+        TurnTowards(faceDir, up);
+        ApplyVelocity(Vector3.ProjectOnPlane(move, up), up);
+    }
+
+    // Sideways around the player (switching sides now and then), plus in/out to hold the preferred range.
+    private Vector3 CombatStrafe(float dist, Vector3 playerDir, Vector3 side)
+    {
+        if (Time.time >= nextStrafeFlip)
+        {
+            if (Random.value < 0.6f) strafeSign = -strafeSign;
+            nextStrafeFlip = Time.time + Random.Range(1.0f, 2.5f);
+        }
+        Vector3 dir = side * strafeSign;
+        if (PlayerAimingAtMe(transform.position)) dir *= 1.3f; // juke harder when aimed at
+
+        if (preferredRange > 0f)
+        {
+            if (dist < preferredRange * 0.6f) dir -= playerDir * 0.9f;       // too close: back up
+            else if (dist > preferredRange * 1.1f) dir += playerDir * 0.6f;  // drifting away: close in
+        }
+        return dir.sqrMagnitude > 0.0001f ? Vector3.ClampMagnitude(dir, 1f) : Vector3.zero;
+    }
+
+    private float WeaveSign()
+    {
+        if (Time.time >= nextWeaveFlip)
+        {
+            weaveSign = -weaveSign;
+            nextWeaveFlip = Time.time + dodgeSwitchTime * Random.Range(0.6f, 1.4f);
+        }
+        return weaveSign;
+    }
+
+    // Is the player's crosshair (roughly) on this enemy?
+    private bool PlayerAimingAtMe(Vector3 pos)
+    {
+        if (dodgeStrength <= 0f || playerController == null || playerController.CameraTransform == null) return false;
+        Transform cam = playerController.CameraTransform;
+        Vector3 to = (pos + transform.up * 1f) - cam.position;
+        float d = to.magnitude;
+        if (d < 0.5f || d > 60f) return false;
+        return Vector3.Angle(cam.forward, to) < 10f;
+    }
+
+    // Push away from nearby enemies (0..1 strength).
+    private Vector3 Separation(Vector3 pos, Vector3 up)
+    {
+        if (separationRadius <= 0f) return Vector3.zero;
+        Vector3 push = Vector3.zero;
+        for (int i = 0; i < activeEnemies.Count; i++)
+        {
+            EnemyStats e = activeEnemies[i];
+            if (e == null || e == this || e.isDead) continue;
+            Vector3 away = Vector3.ProjectOnPlane(pos - e.transform.position, up);
+            float d = away.magnitude;
+            if (d >= separationRadius || d < 0.001f) continue;
+            push += away / d * (1f - d / separationRadius);
+        }
+        return Vector3.ClampMagnitude(push, 1f);
+    }
+
+    // If it has hardly moved while trying to walk, sidestep for a moment.
+    private Vector3 AvoidStuck(Vector3 pos, Vector3 up, Vector3 move)
+    {
+        if (Time.time < sidestepUntil)
+            return sidestepDir * move.magnitude;
+
+        if (stuckCheckTime > 0f && Time.time - stuckRefTime >= stuckCheckTime)
+        {
+            float moved = Vector3.ProjectOnPlane(pos - stuckRefPos, up).magnitude;
+            float expected = move.magnitude * (Time.time - stuckRefTime);
+            stuckRefPos = pos;
+            stuckRefTime = Time.time;
+
+            if (expected > 1f && moved < expected * 0.25f)
+            {
+                Vector3 fwd = move.normalized;
+                float sign = Random.value < 0.5f ? -1f : 1f;
+                sidestepDir = (Vector3.Cross(up, fwd) * sign - fwd * 0.35f).normalized;
+                sidestepUntil = Time.time + 0.8f;
+                flankSign = sign;     // keep going round on that side afterwards
+                strafeSign = sign;
+                return sidestepDir * move.magnitude;
+            }
+        }
+        return move;
     }
 
     /// <summary>Distance at which chase speed becomes zero. Subclasses may tighten this.</summary>
@@ -260,7 +562,18 @@ public class EnemyStats : MonoBehaviour
 
     protected virtual void OnCollisionEnter(Collision c)
     {
-        if (CurrentMoveState != MoveState.Wander || movementLocked) return;
+        if (movementLocked) return;
+        if (CurrentMoveState != MoveState.Wander)
+        {
+            // Smart AI: bumped into a wall while chasing -> try the other side.
+            if (smartAI && c.rigidbody == null && Time.time >= sidestepUntil)
+            {
+                Vector3 u = gravityBody.UpDirection;
+                foreach (ContactPoint cp in c.contacts)
+                    if (Vector3.Dot(cp.normal, u) < 0.5f) { flankSign = -flankSign; strafeSign = -strafeSign; break; }
+            }
+            return;
+        }
         Vector3 up = gravityBody.UpDirection;
         foreach (ContactPoint cp in c.contacts)
         {
@@ -285,6 +598,22 @@ public class EnemyStats : MonoBehaviour
         {
             currentEnemyHealth = 0;
             EnemyDeath();
+            return;
+        }
+
+        if (smartAI)
+        {
+            // Shot: hunt the player down even from far away, and change flank side.
+            aggroUntil = Time.time + aggroMemory;
+            if (player != null) CurrentMoveState = MoveState.Chase;
+            nextWeaveFlip = 0f;
+
+            // Badly hurt: back off once, then come back.
+            if (!retreatedOnce && retreatHealthFraction > 0f && currentEnemyHealth <= maxHealth * retreatHealthFraction)
+            {
+                retreatedOnce = true;
+                BackOff(retreatTime);
+            }
         }
     }
 

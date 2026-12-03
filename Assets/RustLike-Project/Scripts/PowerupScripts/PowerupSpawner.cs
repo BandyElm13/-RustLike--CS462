@@ -38,6 +38,8 @@ public class PowerupSpawner : MonoBehaviour
     [SerializeField] private float uncommonWeight = 5f;
     [SerializeField] private float rareWeight = 2f;
     [SerializeField] private float superRareWeight = 1.2f;
+    [Tooltip("Extra multiplier on the Mega Laser's weight only (1 = no buff). 3 takes it from about 3% of spawns to about 9%.")]
+    [SerializeField] private float megaLaserWeightMultiplier = 3f;
 
     [Header("Amounts")]
     [SerializeField] private int maxPowerups = 30;
@@ -207,17 +209,25 @@ public class PowerupSpawner : MonoBehaviour
         }
     }
 
+    // Weight of one entry: its rarity's weight, and the Mega Laser gets its extra buff on top.
+    private float WeightOf(Entry e)
+    {
+        float w = Mathf.Max(0f, WeightOf(e.rarity));
+        if (e.type == PowerupType.MegaLaser) w *= Mathf.Max(0f, megaLaserWeightMultiplier);
+        return w;
+    }
+
     private GameObject PickPrefab()
     {
         float total = 0f;
-        foreach (Entry e in powerups) if (e.prefab != null) total += Mathf.Max(0f, WeightOf(e.rarity));
+        foreach (Entry e in powerups) if (e.prefab != null) total += WeightOf(e);
         if (total <= 0f) return null;
 
         float roll = Random.value * total;
         foreach (Entry e in powerups)
         {
             if (e.prefab == null) continue;
-            roll -= Mathf.Max(0f, WeightOf(e.rarity));
+            roll -= WeightOf(e);
             if (roll <= 0f) return e.prefab;
         }
         return null;
