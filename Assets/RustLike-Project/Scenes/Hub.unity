@@ -1839,10 +1839,6 @@ PrefabInstance:
       propertyPath: m_Enabled
       value: 1
       objectReference: {fileID: 0}
-    - target: {fileID: 6295182909110826593, guid: db34437afb767364e8105596f08400ea, type: 3}
-      propertyPath: m_Enabled
-      value: 1
-      objectReference: {fileID: 0}
     - target: {fileID: 6584048675813549316, guid: db34437afb767364e8105596f08400ea, type: 3}
       propertyPath: 'm_Materials.Array.data[0]'
       value: 

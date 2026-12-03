@@ -1,3 +1,4 @@
+// This file was written or refactored with the assistance of AI coding tools
 using System.Collections.Generic;
 using TMPro;
 using UnityEngine;
@@ -59,10 +60,13 @@ public class MpGameScene : MonoBehaviour
         gameObject.AddComponent<MpTeamHud>();
         if (hub != null) gameObject.AddComponent<MpHubSync>();
         MultiplayerSession.PlayerEvent += OnPlayerEvent;
+        MultiplayerSession.CombatReceived += OnCombat;
+        PowerupEffects.LaserFired += OnLaserFired;
 
         canvas = HoloPanel.CreateCanvas(transform, "MP_Game_Canvas", 60);
         revivePanel = HoloPanel.Create(canvas, "RevivePrompt", new Vector2(520f, 84f));
-        revivePanel.GetComponent<RectTransform>().anchoredPosition = new Vector2(0f, -150f);
+        // Own row, below the grab / ship prompts (-150, -225) and above the hotbar's "Use" prompt.
+        revivePanel.GetComponent<RectTransform>().anchoredPosition = new Vector2(0f, -302f);
         reviveText = HoloPanel.NewText(revivePanel.Content, "Text", "", 28f, HoloPanel.Orange, MpUi.Font);
         HoloPanel.Center(reviveText.rectTransform, new Vector2(0f, 12f), new Vector2(500f, 40f));
         Image back = HoloPanel.NewImage("Bar", revivePanel.Content, new Color(1f, 0.537f, 0f, 0.25f), MpIcons.White());
@@ -79,6 +83,9 @@ public class MpGameScene : MonoBehaviour
     private void OnDestroy()
     {
         MultiplayerSession.PlayerEvent -= OnPlayerEvent;
+        MultiplayerSession.CombatReceived -= OnCombat;
+        PowerupEffects.LaserFired -= OnLaserFired;
+        if (shooting != null) shooting.Fired -= OnFired;
         if (Instance == this) Instance = null;
         MinimapHUD.ExtraMarkers.Clear();
         MinimapHUD.LocalMarkerColor = null;
@@ -99,6 +106,11 @@ public class MpGameScene : MonoBehaviour
         {
             nextFind = Time.unscaledTime + 0.5f;
             localPlayer = ShipCinematics.FindPlayer();
+            if (localPlayer != null && shooting == null)
+            {
+                shooting = localPlayer.GetComponent<PlayerShooting>();
+                if (shooting != null) shooting.Fired += OnFired;
+            }
         }
 
         UpdateAvatars();
@@ -273,6 +285,49 @@ public class MpGameScene : MonoBehaviour
             if (f.dist != null) Destroy(f.dist.gameObject);
             finders.Remove(id);
         }
+    }
+
+    // ------------------------------------------------------------------ shots (teammates see each other's tracers / Mega Laser)
+
+    private const int SubShot = 10; // Combat sub-message; MpEnemySync uses 1-5 and ignores this one
+    private const int ShotNormal = 0, ShotDamage = 1, ShotLaser = 2;
+    private static readonly Color DamageTracer = new Color(1f, 0.15f, 0.1f, 1f); // matches PlayerShooting's default
+    private PlayerShooting shooting;
+    private BulletTracer tracerPrefab;
+
+    private void OnFired(Ray ray, Vector3 muzzle) =>
+        SendShot(shooting != null && shooting.DamageMultiplier > 1.01f ? ShotDamage : ShotNormal, muzzle, ray.direction);
+
+    private void OnLaserFired(Vector3 muzzle, Vector3 direction) => SendShot(ShotLaser, muzzle, direction);
+
+    private void SendShot(int kind, Vector3 muzzle, Vector3 direction)
+    {
+        if (!MultiplayerSession.InGame) return;
+        MultiplayerSession.SendCombat(-1, MultiplayerSession.CombatWriter(-1)
+            .Int(SubShot).Str(sceneName).Int(kind).Vec(muzzle).Vec(direction));
+    }
+
+    private void OnCombat(int from, MpReader r)
+    {
+        if (r.Int() != SubShot || r.Str() != sceneName) return;
+        int kind = r.Int();
+        Vector3 muzzle = r.Vec(), dir = r.Vec().normalized;
+
+        if (kind == ShotLaser)
+        {
+            PowerupEffects fx = localPlayer != null ? localPlayer.GetComponent<PowerupEffects>() : null;
+            if (fx != null && fx.isActiveAndEnabled) fx.ShowRemoteLaser(muzzle, dir);
+            return;
+        }
+
+        if (tracerPrefab == null) tracerPrefab = Resources.Load<BulletTracer>("Tracer");
+        if (tracerPrefab == null) return;
+        // where it lands on this PC (start a little ahead so it doesn't hit the shooter's own avatar)
+        Vector3 start = muzzle + dir * 0.5f;
+        Vector3 end = Physics.Raycast(start, dir, out RaycastHit hit, 100f, ~0, QueryTriggerInteraction.Ignore) ? hit.point : start + dir * 100f;
+        BulletTracer t = Instantiate(tracerPrefab);
+        if (kind == ShotDamage) { t.coreColor = Color.Lerp(DamageTracer, Color.white, 0.55f); t.tailColor = DamageTracer; }
+        t.Fire(muzzle, end);
     }
 
     // ------------------------------------------------------------------ pings

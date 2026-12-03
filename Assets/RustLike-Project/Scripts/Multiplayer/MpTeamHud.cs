@@ -1,3 +1,4 @@
+// This file was written or refactored with the assistance of AI coding tools
 using System.Collections.Generic;
 using TMPro;
 using UnityEngine;
@@ -10,8 +11,8 @@ using UnityEngine.UI;
 /// </summary>
 public class MpTeamHud : MonoBehaviour
 {
-    [Tooltip("Top-left corner of the panel (HealthHUD sits at y -12, EnergyHUD at y -100).")]
-    public Vector2 position = new Vector2(12f, -172f);
+    [Tooltip("Top-left corner of the panel, in 1920x1080 units. The HUD bars use 1440x810 units (x1.33): Energy (y -100, 59 tall) ends at about y -212 here.")]
+    public Vector2 position = new Vector2(16f, -228f);
     public float rowHeight = 46f;
     private const int Segments = 10;
 
@@ -64,6 +65,7 @@ public class MpTeamHud : MonoBehaviour
                 status = "<color=#" + ColorUtility.ToHtmlStringRGB(c) + ">DOWN" +
                          (p.BleedOutLeft > 0f ? " " + Mathf.CeilToInt(p.BleedOutLeft) + "s" : "") + "</color>";
             }
+            else if (p.Paused) status = "<color=#FFD180>PAUSED</color>";
             else status = MpGameScene.Pretty(p.Scene);
             r.status.text = status;
         }

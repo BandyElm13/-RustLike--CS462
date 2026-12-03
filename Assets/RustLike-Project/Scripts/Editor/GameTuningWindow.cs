@@ -1,3 +1,4 @@
+// This file was written or refactored with the assistance of AI coding tools
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -70,8 +71,8 @@ public class GameTuningWindow : EditorWindow
         new Section("Waves", "Enemies per wave, time between waves, spawn distances, out-of-view spawning, relocating far enemies.",
             new Target("WaveManager", scene: "Planet-1-RobotWorld")),
         new Section("Planet & Sky", "Planet gravity and colliders, day/night speed and star glow, dungeon beacon, Bandy's planet overhaul (fog, sky, storms) and planet mods.",
-            new Target("GravityAttractor", Planet), new Target("PlanetColliderSetup", Planet), new Target("PlanetMod", Planet),
-            new Target("DayNightCycle", scene: "Planet-1-RobotWorld"), new Target("BeaconPulse", scene: "Planet-1-RobotWorld"),
+            new Target("GravityAttractor", Planet), new Target("PlanetMod", Planet),
+            new Target("DayNightCycle", scene: "Planet-1-RobotWorld"),
             new Target("PlanetOverhaul", scene: "Planet-1-RobotWorld"), new Target("ReturnToShip", scene: "Planet-1-RobotWorld")),
         new Section("Dungeon", "Room count/spacing, seed, enemy spawn weights per room, exit rules.",
             new Target("DungeonSettings", "DungeonData/DungeonSettings.asset"),

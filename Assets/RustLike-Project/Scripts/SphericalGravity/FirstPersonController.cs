@@ -1,3 +1,4 @@
+// This file was written or refactored with the assistance of AI coding tools
 using UnityEngine;
 
 // A first-person controller that works with spherical gravity. It walks around
@@ -22,6 +23,16 @@ public class FirstPersonController : MonoBehaviour
     public float walkSpeed = 6f;
     [Tooltip("Speed while holding Sprint (hold Left or Right Shift).")]
     public float sprintSpeed = 10f;
+
+    [Header("Slide (Slide key while sprinting; again or jump cancels. Keys: GameKeys / Settings > Controls)")]
+    [Tooltip("Slide starts at sprint speed x this, then slows down to walk speed.")]
+    public float slideBoost = 1.5f;
+    [Tooltip("Longest a slide lasts, in seconds.")]
+    public float slideDuration = 0.8f;
+    [Tooltip("How far the camera drops while sliding.")]
+    public float slideCameraDrop = 0.6f;
+    [Tooltip("Seconds after a slide before you can slide again.")]
+    public float slideCooldown = 0.4f;
 
     [Header("Jump")]
     [Tooltip("Jump height in world units. The launch speed is derived from the sphere's gravity, so height stays consistent if you retune gravity.")]
@@ -81,6 +92,7 @@ public class FirstPersonController : MonoBehaviour
     public bool IsSprinting { get; private set; }
     public bool IsMoving { get; private set; }
     public bool IsGrounded { get; private set; }
+    public bool IsSliding => slideTime >= 0f;
     // Set by the gun while right mouse is held: zooms, slows look, and blocks sprinting.
     public bool IsAiming { get; set; }
     // Powerup hooks (PowerupEffects): multiply walk/sprint speed and jump height; 1 = normal.
@@ -107,6 +119,9 @@ public class FirstPersonController : MonoBehaviour
     private bool rising;         // going up because of a real jump (until the top of the arc)
     private float jumpLaunchSpeed; // upward speed that jump gave; you can never go up faster than this
     private float lastJumpTime = -10f;
+    private float slideTime = -1f;   // seconds into the current slide; -1 = not sliding
+    private float nextSlideTime;
+    private float cameraDrop;        // how far the camera is lowered right now (applied as a change each frame)
 
     private void Awake()
     {
@@ -148,11 +163,26 @@ public class FirstPersonController : MonoBehaviour
     private void Update()
     {
         // --- Gather input ---
-        moveInput = new Vector2(Input.GetAxisRaw("Horizontal"), Input.GetAxisRaw("Vertical"));
-        IsSprinting = !IsAiming && (Input.GetKey(KeyCode.LeftShift) || Input.GetKey(KeyCode.RightShift));
+        moveInput = new Vector2(Axis(GameAction.Right, GameAction.Left), Axis(GameAction.Forward, GameAction.Back)); // rebindable (GameKeys)
+        IsSprinting = !IsAiming && GameKeys.Held(GameAction.Sprint);
         IsMoving = moveInput.sqrMagnitude > 0.01f;
 
-        if (Input.GetKeyDown(KeyCode.Space)) jumpRequested = true;
+        if (GameKeys.Down(GameAction.Jump)) { jumpRequested = true; EndSlide(); }
+
+        // Slide: Ctrl while sprinting forward on the ground; Ctrl again cancels.
+        if (GameKeys.Down(GameAction.Slide))
+        {
+            if (IsSliding) EndSlide();
+            else if (IsSprinting && IsGrounded && moveInput.y > 0.1f && Time.time >= nextSlideTime) slideTime = 0f;
+        }
+
+        // Camera eases down while sliding and back up after.
+        if (cameraTransform != null)
+        {
+            float drop = Mathf.MoveTowards(cameraDrop, IsSliding ? slideCameraDrop : 0f, slideCameraDrop * 8f * Time.deltaTime);
+            cameraTransform.localPosition += Vector3.down * (drop - cameraDrop);
+            cameraDrop = drop;
+        }
 
         float sensitivity = lookSensitivity * (IsAiming ? aimSensitivityMultiplier : 1f);
         float mouseX = Input.GetAxis("Mouse X") * sensitivity;
@@ -200,6 +230,14 @@ public class FirstPersonController : MonoBehaviour
         float speed = (IsSprinting ? sprintSpeed : walkSpeed) * SpeedMultiplier;
         Vector3 wish = transform.forward * moveInput.y + transform.right * moveInput.x;
         wish = Vector3.ClampMagnitude(wish, 1f) * speed;
+
+        // Sliding: straight ahead (mouse still steers), fast at first, slowing to walk speed; ends early in the air.
+        if (IsSliding)
+        {
+            slideTime += Time.fixedDeltaTime;
+            if (slideTime >= slideDuration || !IsGrounded) EndSlide();
+            else wish = transform.forward * Mathf.Lerp(sprintSpeed * slideBoost, walkSpeed, slideTime / slideDuration) * SpeedMultiplier;
+        }
 
         float fallSpeed = Vector3.Dot(rb.linearVelocity, up); // preserve the vertical (gravity/fall) component
 
@@ -249,6 +287,28 @@ public class FirstPersonController : MonoBehaviour
             if (fallSpeed <= 0f) rising = false; // top of the arc
             rb.linearVelocity = wish + up * fallSpeed;
         }
+    }
+
+    private static float Axis(GameAction positive, GameAction negative) =>
+        (GameKeys.Held(positive) ? 1f : 0f) - (GameKeys.Held(negative) ? 1f : 0f);
+
+    private void EndSlide()
+    {
+        if (!IsSliding) return;
+        slideTime = -1f;
+        nextSlideTime = Time.time + slideCooldown;
+    }
+
+    // Disabled mid-slide (downed, cutscene...): stop sliding and put the camera back.
+    private void OnDisable()
+    {
+        slideTime = -1f;
+        if (cameraTransform != null) cameraTransform.localPosition += Vector3.up * cameraDrop;
+        cameraDrop = 0f;
+        // The collider is frictionless, so without this the body would keep gliding (e.g. multiplayer pause,
+        // where time keeps running). Keep only the fall speed.
+        if (rb != null && !rb.isKinematic && gravityBody != null)
+            rb.linearVelocity = Vector3.Project(rb.linearVelocity, gravityBody.UpDirection);
     }
 
     // Sphere-cast "down" (toward the planet) from the body center. A sphere catches the

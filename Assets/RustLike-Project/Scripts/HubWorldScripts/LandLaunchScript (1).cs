@@ -1,3 +1,4 @@
+// This file was written or refactored with the assistance of AI coding tools
 using System.Collections;
 using UnityEngine;
 using UnityEngine.SceneManagement;
@@ -21,7 +22,6 @@ public class LandLaunchScript : MonoBehaviour
     [SerializeField] private PlanetaryInjectionTransition shipController;
 
     [Header("Button")]
-    [SerializeField] private KeyCode interactKey = KeyCode.E;
     [Tooltip("How far from the player's camera the button can be pressed.")]
     [SerializeField] private float interactDistance = 8f;
     [Tooltip("Aim assist: the button also counts if it's within this many degrees of the crosshair. 0 = crosshair only.")]
@@ -75,7 +75,7 @@ public class LandLaunchScript : MonoBehaviour
     {
         if (shipController == null || !shipController.isActiveAndEnabled || IsBusy || ShipCinematics.IsPlaying || shipController.IsBusy)
         {
-            if (debugInteraction && Input.GetKeyDown(interactKey))
+            if (debugInteraction && GameKeys.Down(GameAction.Land))
                 Debug.Log($"LandLaunchScript: button ignored. controller={(shipController != null ? (shipController.isActiveAndEnabled ? "ok" : "DISABLED") : "MISSING")}, " +
                           $"busy={IsBusy}, cinematicPlaying={ShipCinematics.IsPlaying}, shipBusy={(shipController != null && shipController.IsBusy)}", this);
             ShipCinematics.HidePrompt(this);
@@ -83,7 +83,7 @@ public class LandLaunchScript : MonoBehaviour
         }
 
         Camera cam = shipController.PlayerCamera;
-        bool pressed = Input.GetKeyDown(interactKey);
+        bool pressed = GameKeys.Down(GameAction.Land);
         System.Text.StringBuilder log = debugInteraction && pressed ? new System.Text.StringBuilder("LandLaunchScript: ") : null;
         float aim = ShipCinematics.AimAt(transform, cam, shipController.Player, shipController.Ship, interactDistance, aimAssistDegrees, log);
         if (log != null) Debug.Log(log.ToString(), this);
@@ -97,8 +97,8 @@ public class LandLaunchScript : MonoBehaviour
         bool canLand = planet != null && planet.CanLand;
         string where = planet != null ? planet.PlanetName : "?";
         ShipCinematics.ShowPrompt(this, canLand
-            ? $"[{interactKey}] Land on {where}"
-            : $"[{interactKey}] Land  <color=#FF4444>(RESTRICTED ACCESS)</color>");
+            ? $"[{GameKeys.KeyName(GameAction.Land)}] Land on {where}"
+            : $"[{GameKeys.KeyName(GameAction.Land)}] Land  <color=#FF4444>(RESTRICTED ACCESS)</color>");
 
         if (pressed) Press();
     }

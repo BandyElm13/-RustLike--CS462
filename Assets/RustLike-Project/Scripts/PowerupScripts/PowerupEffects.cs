@@ -1,3 +1,4 @@
+// This file was written or refactored with the assistance of AI coding tools
 using System.Collections;
 using System.Collections.Generic;
 using UnityEngine;
@@ -6,23 +7,28 @@ using UnityEngine;
 /// What each powerup does once used (F). All tuning values live here. On the Player, next to
 /// PowerupInventory. Each effect starts after the hands finish inserting the USB, and when it's done
 /// the powerup is unequipped (freeing its spot and its USB on the arm).
-///   Health     - refill health to full, then unequip.
-///   Ammo       - refill energy to full, then unequip.
+///   Health     - add a full bar of health (overcharge up to Overcharge Max x max health), then unequip.
+///   Ammo       - add a full bar of energy (same overcharge cap), then unequip.
 ///   Speed      - move faster until you've traveled Speed Distance, then back to normal + unequip.
 ///   Jump Boost - jump higher for Jump Count jumps, then back to normal + unequip.
 ///   Damage     - gun damage x Damage Multiplier for Damage Duration seconds, then unequip.
-///   Mega Laser - the next shot also fires a huge beam that kills every enemy along it, then unequip.
-/// Several of the same kind can be active at once; their boosts multiply.
+///   Mega Laser - the next Laser Shots shots also fire a huge beam that kills every enemy along it, then unequip.
+/// Using one that is already active stacks onto it (x2, x3): it lasts longer / gets more uses, same strength.
+/// Each stack still takes an equipped spot (an arm USB), so the 3 USBs cap it at x3.
 /// </summary>
 public class PowerupEffects : MonoBehaviour
 {
+    [Header("Health / Ammo overcharge")]
+    [Tooltip("Health and Ammo powerups can fill up to this many times the normal max (2 = 200%). Regen/recharge only refill to the normal max.")]
+    [SerializeField] private float overchargeMax = 2f;
+
     [Header("Health")]
     [Tooltip("Seconds to fill health to full (0 = instant).")]
     [SerializeField] private float healthRefillSeconds = 0.6f;
 
     [Header("Ammo")]
     [Tooltip("Seconds to fill energy to full (0 = instant).")]
-    [SerializeField] private float ammoRefillSeconds = 0.6f;
+    [SerializeField] private float ammoRefillSeconds = 0.25f;
 
     [Header("Speed")]
     [Tooltip("Walk and sprint speed are multiplied by this while active.")]
@@ -46,6 +52,10 @@ public class PowerupEffects : MonoBehaviour
     [SerializeField] private float damageDuration = 15f;
 
     [Header("Mega Laser")]
+    [Tooltip("How many shots fire the beam before the powerup is used up.")]
+    [SerializeField] private int laserShots = 3;
+    [Tooltip("Minimum seconds between beams, so holding the trigger (full auto) doesn't spend all shots at once.")]
+    [SerializeField] private float laserCooldown = 0.6f;
     [Tooltip("Radius of the beam's kill zone.")]
     [SerializeField] private float laserRadius = 1.5f;
     [SerializeField] private float laserRange = 200f;
@@ -67,12 +77,15 @@ public class PowerupEffects : MonoBehaviour
     private AudioSource audioSource;
 
     private int speedActive, jumpActive, damageActive;
+    private float nextLaserTime;
 
     /// <summary>One equipped powerup and what it's doing right now (shown by ActivePowerupsPanel).</summary>
     public class ActiveEffect
     {
         public PowerupType Type;
         public string Status;
+        public float Left;     // what's left: meters (Speed), jumps, seconds (Damage) or shots (Mega Laser)
+        public int Count = 1;  // stacks (x2, x3)
     }
 
     private readonly List<ActiveEffect> active = new List<ActiveEffect>();
@@ -119,6 +132,17 @@ public class PowerupEffects : MonoBehaviour
         // Start once the USB is in the arm (the insert animation has finished).
         yield return new WaitUntil(() => hands == null || !hands.IsBusy);
 
+        // Already running? Stack onto it: more time/uses, same strength.
+        ActiveEffect same = active.Find(e => e != effect && e.Type == type && e.Left > 0f);
+        if (same != null && StackAmount(type) > 0f)
+        {
+            active.Remove(effect);
+            same.Count++;
+            same.Left += StackAmount(type);
+            if (type == PowerupType.MegaLaser) SetLaserStatus(same);
+            yield break; // 'same' unequips all its stacks when it ends
+        }
+
         switch (type)
         {
             case PowerupType.Health: yield return Health(effect); break;
@@ -127,9 +151,10 @@ public class PowerupEffects : MonoBehaviour
             case PowerupType.JumpBoost: yield return Jump(effect); break;
             case PowerupType.Damage: yield return Damage(effect); break;
             case PowerupType.MegaLaser:
-                effect.Status = "ACTIVE";
+                effect.Left = Mathf.Max(1, laserShots);
+                SetLaserStatus(effect);
                 armedLasers.Add(effect);
-                yield break; // finished in OnFired, on the next shot
+                yield break; // finished in OnFired, after the last shot
         }
         Done(effect);
     }
@@ -137,8 +162,25 @@ public class PowerupEffects : MonoBehaviour
     private void Done(ActiveEffect effect)
     {
         active.Remove(effect);
-        if (inventory != null) inventory.Unequip(effect.Type);
+        if (inventory != null)
+            for (int i = 0; i < effect.Count; i++) inventory.Unequip(effect.Type);
     }
+
+    // How much one more of this type adds (0 = doesn't stack: Health/Ammo are instant).
+    private float StackAmount(PowerupType type)
+    {
+        switch (type)
+        {
+            case PowerupType.Speed: return speedDistance;
+            case PowerupType.JumpBoost: return jumpCount;
+            case PowerupType.Damage: return damageDuration;
+            case PowerupType.MegaLaser: return Mathf.Max(1, laserShots);
+            default: return 0f;
+        }
+    }
+
+    private static void SetStatus(ActiveEffect e, string text) =>
+        e.Status = (e.Count > 1 ? "x" + e.Count + "  " : "") + text;
 
     // ------------------------------------------------------------------ effects
 
@@ -146,24 +188,28 @@ public class PowerupEffects : MonoBehaviour
     {
         effect.Status = "Recharging...";
         float start = PlayerStats.currentPlayerHealth;
+        float max = PlayerStats.maxPlayerHealth;
+        float target = Mathf.Max(start, Mathf.Min(start + max, max * overchargeMax));
         for (float t = 0f; t < healthRefillSeconds; t += Time.deltaTime)
         {
-            PlayerStats.currentPlayerHealth = Mathf.RoundToInt(Mathf.Lerp(start, PlayerStats.maxPlayerHealth, t / healthRefillSeconds));
+            PlayerStats.currentPlayerHealth = Mathf.RoundToInt(Mathf.Lerp(start, target, t / healthRefillSeconds));
             yield return null;
         }
-        PlayerStats.currentPlayerHealth = PlayerStats.maxPlayerHealth;
+        PlayerStats.currentPlayerHealth = Mathf.RoundToInt(target);
     }
 
     private IEnumerator Ammo(ActiveEffect effect)
     {
         effect.Status = "Recharging...";
         float start = PlayerShooting.energy;
+        float max = PlayerShooting.maxEnergy;
+        float target = Mathf.Max(start, Mathf.Min(start + max, max * overchargeMax));
         for (float t = 0f; t < ammoRefillSeconds; t += Time.deltaTime)
         {
-            PlayerShooting.energy = Mathf.Lerp(start, PlayerShooting.maxEnergy, t / ammoRefillSeconds);
+            PlayerShooting.energy = Mathf.Lerp(start, target, t / ammoRefillSeconds);
             yield return null;
         }
-        PlayerShooting.energy = PlayerShooting.maxEnergy;
+        PlayerShooting.energy = target;
     }
 
     private IEnumerator Speed(ActiveEffect effect)
@@ -171,13 +217,13 @@ public class PowerupEffects : MonoBehaviour
         speedActive++;
         ApplyBoosts();
 
-        float traveled = 0f;
+        effect.Left = speedDistance;
         Vector3 last = transform.position;
-        while (traveled < speedDistance)
+        while (effect.Left > 0f)
         {
-            effect.Status = Mathf.CeilToInt(speedDistance - traveled) + "m left";
+            SetStatus(effect, Mathf.CeilToInt(effect.Left) + "m left");
             yield return null;
-            traveled += Vector3.Distance(transform.position, last);
+            effect.Left -= Vector3.Distance(transform.position, last);
             last = transform.position;
         }
 
@@ -190,17 +236,17 @@ public class PowerupEffects : MonoBehaviour
         jumpActive++;
         ApplyBoosts();
 
-        int jumps = 0;
+        effect.Left = jumpCount;
         System.Action counter = () =>
         {
-            jumps++;
+            effect.Left--;
             if (jumpBoostSound != null) audioSource.PlayOneShot(jumpBoostSound, jumpBoostVolume * GameAudioSettings.Sfx);
         };
         if (controller != null) controller.Jumped += counter;
-        while (jumps < jumpCount && controller != null)
+        while (effect.Left > 0f && controller != null)
         {
-            int left = jumpCount - jumps;
-            effect.Status = left + (left == 1 ? " jump left" : " jumps left");
+            int left = Mathf.CeilToInt(effect.Left);
+            SetStatus(effect, left + (left == 1 ? " jump left" : " jumps left"));
             yield return null;
         }
         if (controller != null) controller.Jumped -= counter;
@@ -213,9 +259,9 @@ public class PowerupEffects : MonoBehaviour
     {
         damageActive++;
         ApplyBoosts();
-        for (float left = damageDuration; left > 0f; left -= Time.deltaTime)
+        for (effect.Left = damageDuration; effect.Left > 0f; effect.Left -= Time.deltaTime)
         {
-            effect.Status = "x" + damageMultiplier.ToString("0.#") + "  " + left.ToString("0.0") + "s left";
+            SetStatus(effect, effect.Left.ToString("0.0") + "s left");
             yield return null;
         }
         damageActive--;
@@ -236,9 +282,12 @@ public class PowerupEffects : MonoBehaviour
 
     private void OnFired(Ray ray, Vector3 muzzle)
     {
-        if (armedLasers.Count == 0) return;
+        if (armedLasers.Count == 0 || Time.time < nextLaserTime) return;
+        nextLaserTime = Time.time + laserCooldown;
         ActiveEffect laser = armedLasers[0];
-        armedLasers.RemoveAt(0);
+        laser.Left--;
+        if (laser.Left > 0f) SetLaserStatus(laser);
+        else { armedLasers.RemoveAt(0); Done(laser); }
 
         // Kill every enemy the beam touches (it goes through walls); remember where, for effects.
         var killed = new HashSet<EnemyStats>();
@@ -251,6 +300,19 @@ public class PowerupEffects : MonoBehaviour
             enemy.Kill();
         }
 
+        LaserFired?.Invoke(muzzle, ray.direction); // multiplayer: teammates draw it too
+        ShowLaser(muzzle, ray, killSpots, true);
+    }
+
+    /// <summary>Raised when the local player's Mega Laser fires (muzzle, direction). MpGameScene sends it to teammates.</summary>
+    public static event System.Action<Vector3, Vector3> LaserFired;
+
+    /// <summary>Draw a teammate's Mega Laser (looks and sound only; their PC does the kills).</summary>
+    public void ShowRemoteLaser(Vector3 muzzle, Vector3 direction) =>
+        ShowLaser(muzzle, new Ray(muzzle, direction.normalized), null, false);
+
+    private void ShowLaser(Vector3 muzzle, Ray ray, List<Vector3> killSpots, bool local)
+    {
         // First world surface along the beam (for an impact burst); the beam itself keeps going.
         bool hitWorld = false;
         RaycastHit worldHit = default;
@@ -261,8 +323,12 @@ public class PowerupEffects : MonoBehaviour
             if (h.distance < nearest) { nearest = h.distance; worldHit = h; hitWorld = true; }
         }
 
-        if (laserSound != null) audioSource.PlayOneShot(laserSound, laserVolume * GameAudioSettings.Sfx);
-        if (controller != null) CameraShake.Shake(controller.Camera, laserShakeStrength, laserShakeSeconds);
+        if (laserSound != null)
+        {
+            if (local) audioSource.PlayOneShot(laserSound, laserVolume * GameAudioSettings.Sfx);
+            else AudioSource.PlayClipAtPoint(laserSound, muzzle, laserVolume * GameAudioSettings.Sfx);
+        }
+        if (local && controller != null) CameraShake.Shake(controller.Camera, laserShakeStrength, laserShakeSeconds);
 
         Color gold = laserColor;
         Color hot = new Color(1f, 0.95f, 0.8f);
@@ -273,6 +339,7 @@ public class PowerupEffects : MonoBehaviour
         ShotEffects.LightPop(muzzle, gold, 8f, 18f, 0.3f);
 
         // Each enemy it kills: a gold burst.
+        if (killSpots != null)
         foreach (Vector3 spot in killSpots)
         {
             ShotEffects.Flash(spot, gold * 1.5f, laserWidth * 3f, 0.35f);
@@ -288,7 +355,12 @@ public class PowerupEffects : MonoBehaviour
         }
 
         StartCoroutine(LaserBeam(muzzle, ray.GetPoint(laserRange), ray.direction));
-        Done(laser);
+    }
+
+    private static void SetLaserStatus(ActiveEffect e)
+    {
+        int left = Mathf.CeilToInt(e.Left);
+        SetStatus(e, left + (left == 1 ? " shot left" : " shots left"));
     }
 
     // Three glowing layers (wide gold halo, gold beam, white-hot core) plus a flickering crackle line.

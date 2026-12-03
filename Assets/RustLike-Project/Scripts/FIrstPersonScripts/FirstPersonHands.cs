@@ -1,3 +1,4 @@
+// This file was written or refactored with the assistance of AI coding tools
 using UnityEngine;
 
 /// <summary>
@@ -80,11 +81,12 @@ public class FirstPersonHands : MonoBehaviour
     }
 
     /// <summary>Use a powerup: the right hand inserts the USB while the left arm receives it. Returns false if busy.</summary>
-    public bool PlayUse()
+    /// <param name="speed">Animation speed for this insert (1 = normal, 2 = twice as fast).</param>
+    public bool PlayUse(float speed = 1f)
     {
         if (IsBusy || rightHand == null || leftHand == null) return false;
-        rightHand.PlayInsert(leftHand.StackCount); // count before this insert's OnReceiveSwap adds one
-        leftHand.PlayReceive();
+        rightHand.PlayInsert(leftHand.StackCount, speed); // count before this insert's OnReceiveSwap adds one
+        leftHand.PlayReceive(speed);
         return true;
     }
 

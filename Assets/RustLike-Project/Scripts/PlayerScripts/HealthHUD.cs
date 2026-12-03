@@ -1,3 +1,4 @@
+// This file was written or refactored with the assistance of AI coding tools
 using System;
 using System.Collections;
 using UnityEngine;
@@ -30,6 +31,8 @@ public class HealthHUD : MonoBehaviour
     public Color lowColor = new Color32(255, 40, 30, 255);
     [Tooltip("Pulses per second while low.")]
     public float lowPulseSpeed = 2.5f;
+    [Tooltip("Overcharge above max (Health/Ammo powerups, up to 200%) re-lights the bars in this color.")]
+    public Color overchargeColor = new Color32(255, 225, 120, 255);
 
     protected virtual int SegmentCount => 12;
     private Image[] segmentImages;
@@ -75,10 +78,12 @@ public class HealthHUD : MonoBehaviour
 
     private void Update()
     {
-        float fill = Mathf.Clamp01(Value / Mathf.Max(0.0001f, Maximum)) * SegmentCount;
+        float raw = Mathf.Max(0f, Value / Mathf.Max(0.0001f, Maximum)) * SegmentCount;
+        float fill = Mathf.Min(raw, SegmentCount);
+        float over = Mathf.Clamp(raw - SegmentCount, 0f, SegmentCount); // overcharge, drawn over the lit bars
 
         // Whole bars: lit or empty. Rounded up so any health left shows at least one bar.
-        if (!GradualFill) fill = Mathf.Ceil(fill - 0.0001f);
+        if (!GradualFill) { fill = Mathf.Ceil(fill - 0.0001f); over = Mathf.Ceil(over - 0.0001f); }
 
         // Beep when a bar becomes full again (regen / recharge), never during start-up.
         int fullBars = Mathf.FloorToInt(fill + 0.0001f);
@@ -86,8 +91,8 @@ public class HealthHUD : MonoBehaviour
         lastFullBars = fullBars;
 
         bool low = fill <= SegmentCount * lowFraction + 0.0001f;
-        if (!low && Mathf.Abs(fill - lastFill) < 0.001f) return; // nothing changed (low keeps pulsing)
-        lastFill = fill;
+        if (!low && Mathf.Abs(fill + over - lastFill) < 0.001f) return; // nothing changed (low keeps pulsing)
+        lastFill = fill + over;
 
         // Low: lit bars turn red and pulse; completely empty: the housing flashes red too.
         float pulse = low ? 0.55f + 0.45f * Mathf.Sin(Time.time * lowPulseSpeed * Mathf.PI * 2f) : 1f;
@@ -96,7 +101,7 @@ public class HealthHUD : MonoBehaviour
 
         // Gradual mode: the segment currently filling brightens smoothly (energy recharge).
         for (int i = 0; i < SegmentCount; i++)
-            segmentImages[i].color = Color.Lerp(inactiveOrange, lit, Mathf.Clamp01(fill - i));
+            segmentImages[i].color = Color.Lerp(Color.Lerp(inactiveOrange, lit, Mathf.Clamp01(fill - i)), overchargeColor, Mathf.Clamp01(over - i));
 
         if (housingImage != null)
         {

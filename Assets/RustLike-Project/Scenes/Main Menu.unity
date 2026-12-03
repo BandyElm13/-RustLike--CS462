@@ -560,9 +560,7 @@ MonoBehaviour:
   m_OnCullStateChanged:
     m_PersistentCalls:
       m_Calls: []
-  m_text: 'Back
-
-'
+  m_text: Back
   m_isRightToLeft: 0
   m_fontAsset: {fileID: 11400000, guid: 8fcd3fa95b6b7bf48a4078ae83368051, type: 2}
   m_sharedMaterial: {fileID: 6195511349099346990, guid: 8fcd3fa95b6b7bf48a4078ae83368051, type: 2}

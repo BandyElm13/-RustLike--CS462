@@ -1,3 +1,4 @@
+// This file was written or refactored with the assistance of AI coding tools
 using TMPro;
 using UnityEngine;
 using UnityEngine.UI;
@@ -7,7 +8,8 @@ using UnityEngine.UI;
 ///   Options button → hides the main menu canvas and shows SettingsCanvas.
 ///   Back button (or Esc) → returns to the main menu.
 /// On first open it builds the content inside SettingsCanvas, centered on the CRT screen:
-/// Master / Music / SFX volume sliders (saved via GameAudioSettings) and a read-only controls list.
+/// Master / Music / SFX volume sliders (saved via GameAudioSettings) and the controls: click an action's key,
+/// then press the new key (GameKeys; Esc cancels, Reset restores the defaults). Mouse buttons and 1-0 are fixed.
 /// Text style (font, color, material) is copied from Label Template (SettingsText1).
 /// </summary>
 public class SettingsMenu : MonoBehaviour
@@ -35,18 +37,19 @@ public class SettingsMenu : MonoBehaviour
     [SerializeField, Range(0f, 1f)] private float tvOnVolume = 0.8f;
     [SerializeField] private AudioSource audioSource;
 
-    private static readonly string[,] Controls =
+    // Fixed (not rebindable) controls, listed after the GameKeys actions.
+    private static readonly string[,] FixedControls =
     {
-        { "W A S D",      "Move" },
-        { "Mouse",        "Look" },
-        { "Left Shift",   "Sprint" },
-        { "Space",        "Jump" },
-        { "Left Click",   "Shoot (hold for full auto)" },
-        { "Right Click",  "Aim down sights (hold)" },
+        { "Look",        "Mouse" },
+        { "Shoot",       "Left Click" },
+        { "Aim",         "Right Click" },
+        { "Hotbar",      "1-0 / Wheel" },
     };
 
     private bool built;
     private Sprite roundedSprite;
+    private readonly System.Collections.Generic.List<System.Collections.Generic.KeyValuePair<GameAction, TextMeshProUGUI>> keyLabels =
+        new System.Collections.Generic.List<System.Collections.Generic.KeyValuePair<GameAction, TextMeshProUGUI>>();
 
     private void Awake()
     {
@@ -62,6 +65,13 @@ public class SettingsMenu : MonoBehaviour
 
     private void Update()
     {
+        // Rebinding: the next key press is the new binding (Esc cancels it instead of closing the screen).
+        if (GameKeys.Capturing != null)
+        {
+            if (GameKeys.UpdateCapture()) RefreshKeys();
+            return;
+        }
+
         if (settingsCanvas != null && settingsCanvas.activeSelf && Input.GetKeyDown(KeyCode.Escape))
             Close();
     }
@@ -78,6 +88,7 @@ public class SettingsMenu : MonoBehaviour
 
     public void Close()
     {
+        GameKeys.CancelCapture();
         Click();
         TvOn();
         if (settingsCanvas != null) settingsCanvas.SetActive(false);
@@ -115,20 +126,73 @@ public class SettingsMenu : MonoBehaviour
         float y = 360f;
 
         Text(root, "Audio", new Vector2(left, y), new Vector2(600f, 60f), 52f, TextAlignmentOptions.Left, orange);
-        y -= 95f;
-        SliderRow(root, "Master Volume", GameAudioSettings.Master, GameAudioSettings.SetMaster, left, y); y -= 80f;
-        SliderRow(root, "Music Volume", GameAudioSettings.Music, GameAudioSettings.SetMusic, left, y); y -= 80f;
-        SliderRow(root, "SFX Volume", GameAudioSettings.Sfx, GameAudioSettings.SetSfx, left, y); y -= 115f;
-
-        Text(root, "Controls", new Vector2(left, y), new Vector2(600f, 60f), 52f, TextAlignmentOptions.Left, orange);
         y -= 80f;
-        for (int i = 0; i < Controls.GetLength(0); i++)
+        SliderRow(root, "Master Volume", GameAudioSettings.Master, GameAudioSettings.SetMaster, left, y); y -= 70f;
+        SliderRow(root, "Music Volume", GameAudioSettings.Music, GameAudioSettings.SetMusic, left, y); y -= 70f;
+        SliderRow(root, "SFX Volume", GameAudioSettings.Sfx, GameAudioSettings.SetSfx, left, y); y -= 90f;
+
+        Text(root, "Controls", new Vector2(left, y), new Vector2(400f, 60f), 52f, TextAlignmentOptions.Left, orange);
+        KeyButton(root, "Reset", new Vector2(left + 890f, y), () => { GameKeys.ResetAll(); RefreshKeys(); }); // top right of the list
+        y -= 70f;
+
+        // Two columns: every rebindable action (click its key, then press a new one), then the fixed ones.
+        Color dim = new Color(orange.r, orange.g, orange.b, 0.8f);
+        int total = GameKeys.Count + FixedControls.GetLength(0);
+        int rows = (total + 1) / 2;
+        keyLabels.Clear();
+        for (int i = 0; i < total; i++)
         {
-            Text(root, Controls[i, 0], new Vector2(left, y), new Vector2(380f, 50f), 34f, TextAlignmentOptions.Left, orange);
-            Text(root, Controls[i, 1], new Vector2(left + 400f, y), new Vector2(640f, 50f), 34f, TextAlignmentOptions.Left,
-                 new Color(orange.r, orange.g, orange.b, 0.8f));
-            y -= 55f;
+            float x = i < rows ? left : left + 590f;
+            float rowY = y - (i % rows) * 50f;
+            if (i < GameKeys.Count)
+            {
+                GameAction action = (GameAction)i;
+                Text(root, GameKeys.ActionName(action), new Vector2(x, rowY), new Vector2(300f, 46f), 30f, TextAlignmentOptions.Left, orange);
+                TextMeshProUGUI key = KeyButton(root, "", new Vector2(x + 310f, rowY), () => { GameKeys.BeginCapture(action); RefreshKeys(); });
+                keyLabels.Add(new System.Collections.Generic.KeyValuePair<GameAction, TextMeshProUGUI>(action, key));
+            }
+            else
+            {
+                int f = i - GameKeys.Count;
+                Text(root, FixedControls[f, 0], new Vector2(x, rowY), new Vector2(300f, 46f), 30f, TextAlignmentOptions.Left, dim);
+                Text(root, FixedControls[f, 1], new Vector2(x + 310f, rowY), new Vector2(220f, 46f), 28f, TextAlignmentOptions.Center, dim);
+            }
         }
+        RefreshKeys();
+    }
+
+    private void RefreshKeys()
+    {
+        foreach (var kv in keyLabels)
+            if (kv.Value != null)
+                kv.Value.text = GameKeys.Capturing == kv.Key ? "<color=#FFFFFF>press a key...</color>" : GameKeys.KeyName(kv.Key);
+    }
+
+    // Small rounded button (orange edge, dark fill) with centered text; returns the text so it can be changed.
+    private TextMeshProUGUI KeyButton(RectTransform parent, string label, Vector2 leftCenter, UnityEngine.Events.UnityAction onClick)
+    {
+        RectTransform rect = Rect(parent, "KeyButton", leftCenter, new Vector2(220f, 42f), new Vector2(0f, 0.5f));
+        Image border = rect.gameObject.AddComponent<Image>();
+        border.sprite = roundedSprite; border.type = Image.Type.Sliced; border.color = dimOrange;
+        Image fill = Stretch(rect, "Fill", 2f).gameObject.AddComponent<Image>();
+        fill.sprite = roundedSprite; fill.type = Image.Type.Sliced; fill.color = trackColor; fill.raycastTarget = false;
+
+        Button button = rect.gameObject.AddComponent<Button>();
+        button.targetGraphic = border;
+        ColorBlock colors = button.colors;
+        // tint x multiplier: normal = the dim edge as is, hover/press = brighter, more solid edge
+        colors.colorMultiplier = 2f;
+        colors.normalColor = new Color(0.5f, 0.5f, 0.5f, 0.5f);
+        colors.selectedColor = colors.normalColor;
+        colors.highlightedColor = new Color(1f, 1f, 1f, 1f);
+        colors.pressedColor = new Color(1f, 1f, 1f, 1f);
+        button.colors = colors;
+        Navigation nav = button.navigation; nav.mode = Navigation.Mode.None; button.navigation = nav;
+        button.onClick.AddListener(() => { Click(); onClick(); });
+
+        TextMeshProUGUI text = Text(rect, label, new Vector2(-110f, 0f), new Vector2(220f, 42f), 28f, TextAlignmentOptions.Center, orange);
+        text.enableAutoSizing = true; text.fontSizeMin = 16f; text.fontSizeMax = 28f;
+        return text;
     }
 
     private void SliderRow(RectTransform parent, string label, float value, System.Action<float> onChange, float left, float y)

@@ -1,3 +1,4 @@
+// This file was written or refactored with the assistance of AI coding tools
 using UnityEngine;
 
 /// <summary>
@@ -20,11 +21,13 @@ public class HubNoCombat : MonoBehaviour
 
     private void Start()
     {
-        Disable<WaveCounterHUD>();
-        Disable<MinimapHUD>();
-        
+        // Find the player FIRST: Disable searches its children (with no player assigned, these used to throw and
+        // stop Start before anything below ran, so the Health/Energy/Time/Score HUD stayed on).
         if (player == null) player = GameObject.FindGameObjectWithTag("Player");
         if (player == null) return;
+
+        Disable<WaveCounterHUD>();
+        Disable<MinimapHUD>();
 
         Disable<PlayerShooting>();
         Disable<PowerupInventory>();

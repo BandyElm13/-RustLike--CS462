@@ -1,3 +1,4 @@
+// This file was written or refactored with the assistance of AI coding tools
 using UnityEngine;
 using UnityEngine.SceneManagement;
 using UnityEngine.UI;
@@ -44,6 +45,14 @@ public class PlayerStats : MonoBehaviour
     [SerializeField, Range(0f, 1f)] private float damageSoundVolume = 0.8f;
     [SerializeField] private Vector2 damagePitchRange = new Vector2(0.85f, 1.15f);
 
+    [Header("Low Health Vignette")]
+    [Tooltip("Below this fraction of max health the vignette stays on, getting stronger as health drops (0 = off).")]
+    [SerializeField, Range(0f, 1f)] private float lowHealthStart = 0.5f;
+    [Tooltip("Vignette strength at 0 health (1 = as strong as a hit).")]
+    [SerializeField, Range(0f, 1f)] private float lowHealthMaxStrength = 0.8f;
+    [Tooltip("Heartbeat-like pulse on top of it (0 = steady).")]
+    [SerializeField, Range(0f, 0.5f)] private float lowHealthPulse = 0.15f;
+
     public bool isDead;
 
     private RawImage vignetteImage;
@@ -68,6 +77,7 @@ public class PlayerStats : MonoBehaviour
     {
         if (isDead) return;
         if (ShipCinematics.PlayerInvulnerable) return; // no damage during ship take-off/landing/travel (HubScripts)
+        if (PauseMenu.MpPaused) return;                // multiplayer pause: the world runs on, but you're safe
 
         currentPlayerHealth -= amount;
         if (currentPlayerHealth < 0) currentPlayerHealth = 0;
@@ -142,11 +152,28 @@ public class PlayerStats : MonoBehaviour
 
     private void UpdateVignette()
     {
-        if (vignetteImage == null || vignetteTimer <= 0f) return;
+        if (vignetteImage == null) return;
 
-        vignetteTimer -= Time.deltaTime;
-        float t = Mathf.Clamp01(vignetteTimer / Mathf.Max(0.01f, vignetteDuration)); // 1 at hit → 0
-        SetVignetteAlpha(Mathf.Pow(t, vignetteFadeSharpness));
+        // Hit flash: 1 at the hit, fading to 0.
+        float flash = 0f;
+        if (vignetteTimer > 0f)
+        {
+            vignetteTimer -= Time.deltaTime;
+            float t = Mathf.Clamp01(vignetteTimer / Mathf.Max(0.01f, vignetteDuration));
+            flash = Mathf.Pow(t, vignetteFadeSharpness);
+        }
+
+        // Low health: stays on below lowHealthStart and gets stronger the lower health is.
+        float low = 0f;
+        float frac = maxPlayerHealth > 0 ? currentPlayerHealth / (float)maxPlayerHealth : 1f;
+        if (!isDead && lowHealthStart > 0f && frac < lowHealthStart)
+        {
+            float k = 1f - frac / lowHealthStart; // 0 at the threshold, 1 at 0 health
+            float pulse = 1f - lowHealthPulse * (0.5f + 0.5f * Mathf.Sin(Time.time * Mathf.Lerp(4f, 8f, k)));
+            low = lowHealthMaxStrength * k * pulse;
+        }
+
+        SetVignetteAlpha(Mathf.Max(flash, low));
     }
 
     private void SetVignetteAlpha(float alpha)

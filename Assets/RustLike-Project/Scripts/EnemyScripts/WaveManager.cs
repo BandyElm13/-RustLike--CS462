@@ -1,3 +1,4 @@
+// This file was written or refactored with the assistance of AI coding tools
 using System.Collections.Generic;
 using UnityEngine;
 
@@ -95,7 +96,6 @@ public class WaveManager : MonoBehaviour
     private bool spawnConfigValid = false;
 
     public int CurrentWave => currentWave;
-    public int EnemiesAlive => enemiesAlive;
 
     public int EnemiesRemaining => Mathf.Max(0, enemiesAlive) + Mathf.Max(0, enemiesToSpawn);
     public bool IsBetweenWaves => waitingForNextWave;
@@ -118,6 +118,7 @@ public class WaveManager : MonoBehaviour
         }
 
         if (NetRemote) return; // multiplayer: waits for the host (see NetBecomeAuthority)
+        currentWave = Mathf.Max(0, RunWave - 1); // resume the run's wave
         StartWave();
     }
 
@@ -131,8 +132,13 @@ public class WaveManager : MonoBehaviour
     /// <summary>Multiplayer: is this spot within range of any player (so it isn't pulled back)?</summary>
     public static System.Func<Vector3, float, bool> NetNearAnyPlayer;
 
+    /// <summary>The wave this run has reached. Leaving for the Hub and coming back resumes this wave (it restarts
+    /// with a full set of enemies) instead of wave 1. Cleared for a new run by ResetRun (PressPlay, multiplayer launch).</summary>
+    public static int RunWave { get; private set; }
+    public static void ResetRun() => RunWave = 0;
+
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
-    private static void ResetNetHooks() { NetSpawnAnchor = null; NetNearAnyPlayer = null; }
+    private static void ResetNetHooks() { NetSpawnAnchor = null; NetNearAnyPlayer = null; RunWave = 0; }
 
     public GameObject NetPrefab(bool gun) => gun ? gunEnemyPrefab : swordEnemyPrefab;
     public bool NetIsWaveEnemy(EnemyStats e) => e != null && activeEnemies.Contains(e);
@@ -141,6 +147,7 @@ public class WaveManager : MonoBehaviour
     public void NetApplyState(int wave, int remaining, bool between, float timer)
     {
         currentWave = wave;
+        if (wave > 0) RunWave = wave;
         enemiesAlive = Mathf.Max(0, remaining);
         enemiesToSpawn = 0;
         waitingForNextWave = between;
@@ -154,7 +161,7 @@ public class WaveManager : MonoBehaviour
         int remaining = EnemiesRemaining;
         NetRemote = false;
         if (!spawnConfigValid) return;
-        if (currentWave <= 0) { StartWave(); return; }
+        if (currentWave <= 0) { currentWave = Mathf.Max(0, RunWave - 1); StartWave(); return; }
 
         activeEnemies.Clear();
         if (waveEnemies != null)
@@ -284,6 +291,7 @@ public class WaveManager : MonoBehaviour
     private void StartWave()
     {
         currentWave++;
+        RunWave = currentWave;
         enemiesToSpawn = startingEnemies + ((currentWave - 1) * enemiesAddedPerWave);
         spawningEnemies = true;
         waitingForNextWave = false;

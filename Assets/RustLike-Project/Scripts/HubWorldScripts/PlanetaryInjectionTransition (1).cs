@@ -1,3 +1,4 @@
+// This file was written or refactored with the assistance of AI coding tools
 using System.Collections;
 using System.Collections.Generic;
 using TMPro;
@@ -983,6 +984,9 @@ public static class ShipCinematics
 
     private const float PromptY = -150f;          // same spot as the powerup grab prompt
     private const float PromptFontSize = 32f;
+
+    /// <summary>True while a prompt is on screen (the powerup grab prompt moves down so they don't overlap).</summary>
+    public static bool PromptShowing => promptPanel != null && promptPanel.gameObject.activeInHierarchy;
 
     /// <summary>Show a prompt (e.g. "[E] Use console" is shown as "E to Use console"). Owner = the script showing it.</summary>
     public static void ShowPrompt(object owner, string text)

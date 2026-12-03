@@ -1,3 +1,4 @@
+// This file was written or refactored with the assistance of AI coding tools
 using UnityEngine;
 
 namespace ProceduralDungeons
@@ -8,4 +9,6 @@ namespace ProceduralDungeons
     {
         public DungeonDirection direction;
     }
+
+    public enum DungeonDirection { North, East, South, West }
 }

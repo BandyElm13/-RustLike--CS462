@@ -1,3 +1,4 @@
+// This file was written or refactored with the assistance of AI coding tools
 using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.SceneManagement;
@@ -44,7 +45,14 @@ public class PlanetOverhaul : MonoBehaviour
     [Tooltip("The sky/fog/dust effects fade out between these multiples of the planet radius (camera distance from the center).")]
     public Vector2 surfaceFadeRadii = new Vector2(1.35f, 1.9f);
 
-    [Header("Surface tone (runtime material copies)")]
+    [Header("Baked look")]
+    [Tooltip("On: the surface tone and skybox tint are already saved in the scene (planet materials and skybox in " +
+             "Baked/PlanetOverhaul), so they are not applied again at runtime and the Surface tone / skybox tint " +
+             "settings below do nothing. Edit the Baked materials to change the look. Off = tone at runtime " +
+             "(only if the scene uses the original materials again).")]
+    [SerializeField] private bool lookBaked;
+
+    [Header("Surface tone (runtime only, unused while Look Baked is on)")]
     public bool tintSurface = true;
     [Range(0f, 1f)] public float toneStrength = 0.8f;
     [Tooltip("Multiplied into the planet colors: rusty, oxidized metal.")]
@@ -71,7 +79,7 @@ public class PlanetOverhaul : MonoBehaviour
     public float zenithOpacity = 0.42f;
     [Tooltip("Warm glow in the dome around the star.")]
     public Color sunGlowColor = new Color(1f, 0.62f, 0.28f, 1f);
-    [Tooltip("Also tint the scene's skybox material (a runtime copy is used).")]
+    [Tooltip("Also tint the scene's skybox material (runtime copy; unused while Look Baked is on).")]
     public bool tintSkybox = true;
     public Color skyboxTint = new Color(1.0f, 0.78f, 0.62f, 1f);
     [Range(0.2f, 1.5f)] public float skyboxExposure = 0.9f;
@@ -126,6 +134,9 @@ public class PlanetOverhaul : MonoBehaviour
     [ColorUsage(false, true)] public Color fissureColor = new Color(0.45f, 1.0f, 0.12f, 1f);
     public float fissureBrightness = 2.2f;
     public bool fissureLight = true;
+    [Tooltip("Each fissure also lights the ground around it a little (green glow on the dark side). 0 = off.")]
+    public float fissureGlowLight = 0.5f;
+    public float fissureGlowRange = 7f;
     [Tooltip("Layers the ground raycast can hit.")]
     public LayerMask groundMask = ~0;
 
@@ -230,7 +241,7 @@ public class PlanetOverhaul : MonoBehaviour
     private float thunderVol;
 
     // fissures
-    private class Fissure { public Transform t; public Material mat; public Vector3 pos; public Vector3 normal; public float born; public float phase; public float speed; public float length, width; public bool placed; }
+    private class Fissure { public Transform t; public Material mat; public Light glow; public Vector3 pos; public Vector3 normal; public float born; public float phase; public float speed; public float length, width; public bool placed; }
     private readonly List<Fissure> fiss = new List<Fissure>();
     private Mesh fissureMesh;
     private Texture2D fissureTex;
@@ -338,7 +349,7 @@ public class PlanetOverhaul : MonoBehaviour
         nextFlash = t + Random.Range(5f, 14f);
         nextClank = t + Random.Range(6f, 16f);
 
-        if (tintSurface) BuildTone();
+        if (tintSurface && !lookBaked) BuildTone();
         BuildSky();
         BuildDust();
         BuildLightning();
@@ -564,7 +575,7 @@ public class PlanetOverhaul : MonoBehaviour
             nextFissureTick = Time.time + 0.4f;
             TickFissures();
         }
-        if (Time.time >= nextToneCheck)
+        if (!lookBaked && Time.time >= nextToneCheck) // baked tone is already in the scene
         {
             nextToneCheck = Time.time + 0.5f;
             if (tintSurface && !toneBuilt) BuildTone();
@@ -782,7 +793,7 @@ public class PlanetOverhaul : MonoBehaviour
 
     private void UpdateSkybox(float ks)
     {
-        if (skyboxOrig == null) return;
+        if (skyboxOrig == null || lookBaked) return; // baked skybox is already in the scene
         if (tintSkybox && ks > 0.001f)
         {
             if (skyboxInst == null)
@@ -1230,6 +1241,18 @@ public class PlanetOverhaul : MonoBehaviour
             mr.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
             mr.receiveShadows = false;
             f.t = g.transform;
+            if (fissureGlowLight > 0f)
+            {
+                GameObject lgo = new GameObject("Glow");
+                lgo.transform.SetParent(g.transform, false);
+                lgo.transform.localPosition = new Vector3(0f, 0.8f, 0f); // a little above the crack so it lights the ground around it
+                f.glow = lgo.AddComponent<Light>();
+                f.glow.type = LightType.Point;
+                f.glow.range = fissureGlowRange;
+                f.glow.shadows = LightShadows.None;
+                f.glow.color = new Color(fissureColor.r, fissureColor.g, fissureColor.b, 1f);
+                f.glow.enabled = false;
+            }
             f.phase = Random.value * 6.28f;
             f.speed = Random.Range(0.5f, 1.6f);
             fiss.Add(f);
@@ -1341,6 +1364,12 @@ public class PlanetOverhaul : MonoBehaviour
             Color c = new Color(fissureColor.r * k, fissureColor.g * k, fissureColor.b * k, 1f);
             if (f.mat.HasProperty("_BaseColor")) f.mat.SetColor("_BaseColor", c);
             if (f.mat.HasProperty("_Color")) f.mat.SetColor("_Color", c);
+            if (f.glow != null)
+            {
+                float gk = fissureGlowLight * k / Mathf.Max(0.01f, fissureBrightness);
+                f.glow.enabled = gk > 0.02f;
+                f.glow.intensity = gk;
+            }
             if (d < nearest) { nearest = d; nf = f; nearestPulse = pulse * fade; }
         }
         if (fissureLightObj != null)

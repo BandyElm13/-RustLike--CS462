@@ -1,3 +1,4 @@
+// This file was written or refactored with the assistance of AI coding tools
 using TMPro;
 using UnityEngine;
 using UnityEngine.EventSystems;
@@ -16,7 +17,8 @@ public class ButtonHover : MonoBehaviour, IPointerEnterHandler, IPointerExitHand
     private void Awake()
     {
         label = GetComponentInChildren<TMP_Text>();
-        originalText = label.text;
+        originalText = label.text.Trim(); // a stray newline would push the closing " ]" onto its own line
+        label.text = originalText;
 
         if (audioSource == null)
             audioSource = GetComponent<AudioSource>();

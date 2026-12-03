@@ -1,12 +1,10 @@
+// This file was written or refactored with the assistance of AI coding tools
 using UnityEngine;
 
 /// <summary>
 /// PARENT enemy: shared health/score/death + spherical Rigidbody/GravityBody locomotion.
 /// Attach exactly ONE subclass on the root (GunEnemyStats OR SwordEnemyStats), never this
 /// base alone and never base+subclass together. Keep GravityBody, Rigidbody, root collider.
-///
-/// Old EnemyAi.cs in the repo still compiles on its own; remove the EnemyAi *component*
-/// from prefabs (and optionally delete the script later) so locomotion is not doubled.
 ///
 /// Difficulty: the "Difficulty" multipliers below scale the prefab's own Health / Speed / Damage /
 /// Attack Rate when the enemy spawns (1 = the old values). Smart AI: predicts where the player is
@@ -780,7 +778,8 @@ public class EnemyStats : MonoBehaviour
         if (player != null && playerStats == null && NetTargetAlive != null)
             return NetTargetAlive(this, player) && !ShipCinematics.PlayerInvulnerable;
         return player != null && playerStats != null && !playerStats.isDead
-            && !ShipCinematics.PlayerInvulnerable; // enemies stop targeting during ship cinematics (HubScripts)
+            && !ShipCinematics.PlayerInvulnerable  // enemies stop targeting during ship cinematics (HubScripts)
+            && !PauseMenu.MpPaused;                // or while this player has the menu open in multiplayer
     }
 
     /// <summary>

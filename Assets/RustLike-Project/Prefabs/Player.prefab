@@ -1802,7 +1802,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::PowerupEffects
   healthRefillSeconds: 0.6
-  ammoRefillSeconds: 0.6
+  ammoRefillSeconds: 0.25
   speedMultiplier: 1.6
   speedDistance: 150
   jumpMultiplier: 2.5
@@ -3421,7 +3421,7 @@ MonoBehaviour:
   enemyColor: {r: 1, g: 0.15686275, b: 0.11764706, a: 1}
   mapTint: {r: 1, g: 0.86, b: 0.7, a: 1}
   backgroundColor: {r: 0.05, g: 0.03, b: 0.02, a: 1}
-  customFont: {fileID: 0}
+  customFont: {fileID: 11400000, guid: 8fcd3fa95b6b7bf48a4078ae83368051, type: 2}
   hologramTint: {r: 1, g: 0.5372549, b: 0, a: 1}
   bracketColor: {r: 1, g: 0.82, b: 0.5, a: 1}
   scanlineOpacity: 0.1
@@ -3463,4 +3463,4 @@ MonoBehaviour:
   detailScale: 0.65
   orange: {r: 1, g: 0.4745098, b: 0, a: 1}
   housingColor: {r: 0.09803922, g: 0.09803922, b: 0.105882354, a: 1}
-  customFont: {fileID: 0}
+  customFont: {fileID: 11400000, guid: 8fcd3fa95b6b7bf48a4078ae83368051, type: 2}

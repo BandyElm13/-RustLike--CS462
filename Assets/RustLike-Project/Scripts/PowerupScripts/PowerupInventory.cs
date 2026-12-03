@@ -1,3 +1,4 @@
+// This file was written or refactored with the assistance of AI coding tools
 using System;
 using TMPro;
 using UnityEngine;
@@ -24,8 +25,6 @@ public class PowerupInventory : MonoBehaviour
     public const int SlotCount = 10;
 
     [Header("Controls")]
-    [SerializeField] private KeyCode grabKey = KeyCode.G;
-    [SerializeField] private KeyCode useKey = KeyCode.F;
     [Tooltip("How close (world units) the player must be to a powerup to grab it.")]
     [SerializeField] private float grabRange = 3f;
     [Tooltip("Mouse scroll wheel steps through the hotbar slots (wraps around). Number keys still work.")]
@@ -34,6 +33,8 @@ public class PowerupInventory : MonoBehaviour
     [SerializeField] private bool invertScroll = false;
     [Tooltip("How many used powerups can be equipped (inserted into the arm) at once. Call Unequip to free a spot.")]
     [SerializeField] private int maxEquipped = 3;
+    [Tooltip("Insert animation speed for Ammo (1 = normal), so a reload in a fight is quick.")]
+    [SerializeField] private float ammoInsertSpeed = 2f;
 
     [Header("Look")]
     [SerializeField] private TMP_FontAsset font;
@@ -130,7 +131,6 @@ public class PowerupInventory : MonoBehaviour
 
     /// <summary>Font used by the powerup UI (ActivePowerupsPanel reuses it).</summary>
     public TMP_FontAsset Font => font;
-    public int SelectedSlot => selected;
 
     private void Start()
     {
@@ -182,7 +182,7 @@ public class PowerupInventory : MonoBehaviour
         Powerup nearest = blocked ? null : NearestPowerup();
         int freeSlot = FirstFreeSlot();
 
-        if (nearest != null && !handsBusy && Input.GetKeyDown(grabKey) && freeSlot >= 0)
+        if (nearest != null && !handsBusy && GameKeys.Down(GameAction.Grab) && freeSlot >= 0)
         {
             if (hands == null || hands.PlayGrab())
             {
@@ -199,9 +199,9 @@ public class PowerupInventory : MonoBehaviour
         // --- use
         PowerupType? held = selected >= 0 ? slots[selected] : null;
 
-        if (!blocked && held.HasValue && !handsBusy && !EquipFull && Input.GetKeyDown(useKey))
+        if (!blocked && held.HasValue && !handsBusy && !EquipFull && GameKeys.Down(GameAction.Use))
         {
-            if (hands == null || hands.PlayUse())
+            if (hands == null || hands.PlayUse(held.Value == PowerupType.Ammo ? ammoInsertSpeed : 1f))
             {
                 slots[selected] = null;
                 equipped.Add(held.Value);
@@ -218,10 +218,13 @@ public class PowerupInventory : MonoBehaviour
 
         if (nearest != null)
             grab = freeSlot >= 0
-                ? Key(grabKey) + " to Grab " + Named(nearest.Type)
+                ? Key(GameAction.Grab) + " to Grab " + Named(nearest.Type)
                 : "Hotbar full";
 
         SetPrompt(grabPrompt, grabPanel, grabText, grab, ref lastGrabText);
+        // Another prompt in the same spot (dungeon exit, return-to-ship countdown): sit one row lower.
+        if (grab != null)
+            grabPanel.GetComponent<RectTransform>().anchoredPosition = new Vector2(0f, ShipCinematics.PromptShowing ? -225f : -150f);
 
         bool hotbarVisible = !blocked && HasAny();
         string use = null;
@@ -229,7 +232,7 @@ public class PowerupInventory : MonoBehaviour
         if (hotbarVisible && held.HasValue)
             use = EquipFull
                 ? "Equipped full (" + equipped.Count + "/" + maxEquipped + ")"
-                : Key(useKey) + " to Use " + Named(held.Value);
+                : Key(GameAction.Use) + " to Use " + Named(held.Value);
 
         SetPrompt(usePrompt, usePanel, useText, use, ref lastUseText);
 
@@ -295,8 +298,8 @@ public class PowerupInventory : MonoBehaviour
             audioSource.PlayOneShot(clip, soundVolume * GameAudioSettings.Sfx);
     }
 
-    private static string Key(KeyCode key) =>
-        "<color=#FFD180>" + key + "</color>";
+    private static string Key(GameAction action) =>
+        "<color=#FFD180>" + GameKeys.KeyName(action) + "</color>";
 
     private static string Named(PowerupType type) =>
         "<color=#" + ColorUtility.ToHtmlStringRGB(Powerup.ColorOf(type)) +
@@ -378,6 +381,7 @@ public class PowerupInventory : MonoBehaviour
         );
 
         HoloPanel.Stretch(grabText.rectTransform, 0f);
+        grabText.enableAutoSizing = true; grabText.fontSizeMin = 18f; grabText.fontSizeMax = 32f; // long key names (rebindable) shrink to fit
         grabPrompt = grabPanel.gameObject;
         grabPrompt.SetActive(false);
 
@@ -457,6 +461,7 @@ public class PowerupInventory : MonoBehaviour
 
             slotFrames[i] = frame;
             slotIcons[i] = icon;
+            name.enableAutoSizing = true; name.fontSizeMin = 9f; name.fontSizeMax = 13f; // "Mega Laser" fits the slot
             slotNames[i] = name;
         }
 
@@ -486,6 +491,7 @@ public class PowerupInventory : MonoBehaviour
         );
 
         HoloPanel.Stretch(useText.rectTransform, 0f);
+        useText.enableAutoSizing = true; useText.fontSizeMin = 16f; useText.fontSizeMax = 28f;
         usePrompt = usePanel.gameObject;
         usePrompt.SetActive(false);
     }

@@ -1,10 +1,11 @@
+// This file was written or refactored with the assistance of AI coding tools
 using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.SceneManagement;
 
 /// <summary>
-/// Shared enemies and waves (planet combat). In every combat scene with a WaveManager (not the Dungeon,
-/// not the Hub) ONE player runs the enemies: the existing WaveManager / EnemyStats / GunEnemyStats /
+/// Shared enemies and waves. In every combat scene with a WaveManager, and in the Dungeon (not the Hub),
+/// ONE player runs the enemies: the existing WaveManager / EnemyStats / GunEnemyStats /
 /// SwordEnemyStats AI, exactly as in solo. Everyone else in that scene gets copies ("puppets") that only
 /// mirror the runner: same spawns, positions, facing, health, chase state, gun aim, swings, deaths, and
 /// the same wave number / enemies left / break timer. Their own WaveManager does not spawn anything.
@@ -68,16 +69,25 @@ public class MpEnemySync : MonoBehaviour
         if (MpConfig.PerPlayerScenes != null)
             foreach (string p in MpConfig.PerPlayerScenes) if (s == p) return;
         WaveManager w = FindAnyObjectByType<WaveManager>();
-        if (w == null || !w.isActiveAndEnabled) return; // no wave combat here
+        bool waves = w != null && w.isActiveAndEnabled;
+        // Dungeon: no waves, but every PC builds the same rooms + enemies from the shared seed.
+        bool dungeon = !waves && FindAnyObjectByType<ProceduralDungeons.DungeonGenerator>() != null;
+        if (!waves && !dungeon) return; // no combat to share here
 
-        w.NetRemote = true; // nobody spawns until it's decided who runs this scene
-        host.AddComponent<MpEnemySync>().Init(w, s);
+        if (waves) w.NetRemote = true; // nobody spawns until it's decided who runs this scene
+        host.AddComponent<MpEnemySync>().Init(waves ? w : null, s, dungeon);
     }
 
-    private void Init(WaveManager w, string sceneName)
+    // Dungeon mode: every PC already has the same enemies (same seed, same spawn order), so instead of the
+    // runner spawning copies, each PC numbers its own enemies 1, 2, 3... in spawn order on the first frame,
+    // and the runner's updates for enemy N go to everyone's enemy N.
+    private bool prespawned;
+
+    private void Init(WaveManager w, string sceneName, bool prespawnedEnemies = false)
     {
         wave = w;
         scene = sceneName;
+        prespawned = prespawnedEnemies;
         loadedAt = Time.time;
         Active = this;
         // Enemies placed in the scene by hand: freeze them until we know who runs this scene.
@@ -120,6 +130,11 @@ public class MpEnemySync : MonoBehaviour
             localPlayer = ShipCinematics.FindPlayer();
             localStats = localPlayer != null ? localPlayer.GetComponentInParent<PlayerStats>() : null;
         }
+
+        // Dungeon: number the generated enemies in spawn order right away (before any can die), frozen until decided.
+        if (prespawned && !decided)
+            foreach (EnemyStats e in EnemyStats.ActiveEnemies)
+                if (e != null && !e.IsDead && !byStats.ContainsKey(e)) { Register(e); e.NetPuppet = true; }
 
         if (!decided) Decide();
         else if (!authority) WatchRunner();
@@ -198,6 +213,14 @@ public class MpEnemySync : MonoBehaviour
         if (other != null && other.Id < MultiplayerSession.LocalId)
         {
             Debug.Log("[Multiplayer] " + other.Name + " already runs the enemies here; switching to theirs.");
+            if (prespawned)
+            {
+                // Dungeon: our numbered enemies are the same ones; just hand them over (they become copies).
+                foreach (NetEnemy n in byId.Values) if (n.Stats != null) n.Stats.NetPuppet = true;
+                aggro.Clear();
+                BecomeRemote();
+                return;
+            }
             foreach (EnemyStats e in new List<EnemyStats>(EnemyStats.ActiveEnemies))
                 if (e != null) Destroy(e.gameObject);
             byId.Clear(); byStats.Clear(); aggro.Clear();
@@ -259,14 +282,16 @@ public class MpEnemySync : MonoBehaviour
     private NetEnemy Register(EnemyStats e)
     {
         if (byStats.TryGetValue(e, out NetEnemy n)) { n.WaveEnemy |= wave != null && wave.NetIsWaveEnemy(e); return n; }
+        // Dungeon ids are the same on every PC (spawn order); otherwise prefixed with the runner's id so they never clash.
+        int prefix = prespawned ? 0 : MultiplayerSession.LocalId * 1000000;
         n = new NetEnemy
         {
-            Id = MultiplayerSession.LocalId * 1000000 + nextLocalId++,
+            Id = prefix + nextLocalId++,
             Stats = e,
             Gun = e is GunEnemyStats,
             WaveEnemy = wave != null && wave.NetIsWaveEnemy(e),
         };
-        while (byId.ContainsKey(n.Id)) n.Id = MultiplayerSession.LocalId * 1000000 + nextLocalId++;
+        while (byId.ContainsKey(n.Id)) n.Id = prefix + nextLocalId++;
         byId[n.Id] = n;
         byStats[e] = n;
         return n;
@@ -440,7 +465,7 @@ public class MpEnemySync : MonoBehaviour
                 int id = r.Int(), kind = r.Int();
                 if (authority || !byId.TryGetValue(id, out NetEnemy n) || n.Stats == null || n.Stats.IsDead) return;
                 EnemyProceduralAnimator pa = n.Stats.Procedural;
-                if (kind == 0) { if (pa != null) pa.PlayShot(); }
+                if (kind == 0) { if (pa != null) pa.PlayShot(); if (n.Stats is GunEnemyStats g) g.ShowShot(); }
                 else if (kind == 1)
                 {
                     if (pa != null) pa.BeginWindup();
@@ -537,10 +562,10 @@ public class MpEnemySync : MonoBehaviour
         int id = IdOf(target);
         if (id < 0) return false;
         MpPlayer p = MultiplayerSession.Find(id);
-        return p != null && p.Alive && p.Scene == scene;
+        return p != null && p.Alive && !p.Paused && p.Scene == scene;
     }
 
-    private bool LocalAlive() => localPlayer != null && localStats != null && !localStats.isDead && !MpDowned.IsDown;
+    private bool LocalAlive() => localPlayer != null && localStats != null && !localStats.isDead && !MpDowned.IsDown && !PauseMenu.IsPaused;
 
     private Transform TargetOf(int playerId)
     {
@@ -562,7 +587,7 @@ public class MpEnemySync : MonoBehaviour
     {
         if (playerId == MultiplayerSession.LocalId) return LocalAlive();
         MpPlayer p = MultiplayerSession.Find(playerId);
-        return p != null && p.Alive && p.Scene == scene;
+        return p != null && p.Alive && !p.Paused && p.Scene == scene;
     }
 
     // Everyone the enemies here can go after: (id, transform)

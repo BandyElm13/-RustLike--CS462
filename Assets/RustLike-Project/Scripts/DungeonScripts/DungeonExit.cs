@@ -1,12 +1,13 @@
+// This file was written or refactored with the assistance of AI coding tools
 using System.Collections;
-using TMPro;
 using UnityEngine;
 using UnityEngine.SceneManagement;
 
 /// <summary>
 /// End of the dungeon (on the BossRoom prefab). Standing on the room's floor (the pink "Square")
 /// returns the player to the planet scene, but only once every enemy in the dungeon is dead;
-/// until then a message says how many are left. Score and run time carry over (both static).
+/// until then a hologram prompt below the crosshair (ShipCinematics.ShowPrompt, same as the Hub and
+/// powerup prompts) says how many are left. Score and run time carry over (both static).
 ///
 /// Also kills any enemy that falls below the dungeon, so a lost enemy can't block the exit.
 /// </summary>
@@ -23,15 +24,8 @@ public class DungeonExit : MonoBehaviour
     [Tooltip("Enemies this far below the lowest room are killed.")]
     [SerializeField] private float killDepth = 15f;
 
-    [Header("Message")]
-    [SerializeField] private TMP_FontAsset messageFont;
-    [SerializeField] private Color messageColor = new Color(1f, 0.5372549f, 0f, 1f);
-    [SerializeField] private float messageDuration = 2f;
-
     private float killY = float.NegativeInfinity;
     private Transform player;
-    private TextMeshProUGUI message;
-    private float messageTimer;
     private bool leaving;
 
     private IEnumerator Start()
@@ -50,7 +44,6 @@ public class DungeonExit : MonoBehaviour
     private void Update()
     {
         KillFallenEnemies();
-        UpdateMessage();
 
         if (leaving || exitFloor == null) return;
         if (player == null)
@@ -60,15 +53,18 @@ public class DungeonExit : MonoBehaviour
             player = found.transform;
         }
 
-        if (!IsStandingOnExit(player.position)) return;
+        if (!IsStandingOnExit(player.position)) { ShipCinematics.HidePrompt(this); return; }
 
         int alive = AliveEnemies();
         if (alive > 0)
         {
-            ShowMessage(alive == 1 ? "Defeat the last enemy to leave" : "Defeat all enemies to leave (" + alive + " left)");
+            ShipCinematics.ShowPrompt(this, alive == 1
+                ? "Defeat the last enemy to leave"
+                : "Defeat all enemies to leave  <color=#FFD180>" + alive + " left</color>");
             return;
         }
 
+        ShipCinematics.HidePrompt(this);
         leaving = true;
         SceneManager.LoadScene(returnScene); // score + RunTimer are static, so they carry over
     }
@@ -98,26 +94,5 @@ public class DungeonExit : MonoBehaviour
                 enemy.Kill();
     }
 
-    // ---------------------------------------------------------------- message
-
-    private void ShowMessage(string text)
-    {
-        if (message == null) CreateMessage();
-        message.text = text;
-        messageTimer = messageDuration;
-    }
-
-    private void UpdateMessage()
-    {
-        if (message == null) return;
-        messageTimer -= Time.deltaTime;
-        message.alpha = Mathf.Clamp01(messageTimer / 0.5f); // fade out over the last half second
-    }
-
-    private void CreateMessage()
-    {
-        Transform canvas = HoloPanel.CreateCanvas(transform, "DungeonExit_Message", 50);
-        message = HoloPanel.NewText(canvas, "Message", "", 40f, messageColor, messageFont);
-        HoloPanel.Center(message.rectTransform, new Vector2(0f, -160f), new Vector2(1400f, 80f));
-    }
+    private void OnDisable() => ShipCinematics.HidePrompt(this);
 }

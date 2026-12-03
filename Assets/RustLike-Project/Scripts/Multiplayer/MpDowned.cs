@@ -1,3 +1,4 @@
+// This file was written or refactored with the assistance of AI coding tools
 using System;
 using TMPro;
 using UnityEngine;
@@ -93,12 +94,9 @@ public class MpDowned : MonoBehaviour
             cam.localPosition = Vector3.Lerp(camPos, camPos + Vector3.down * 1.35f, k);
             cam.localRotation = Quaternion.Slerp(camRot, Quaternion.Euler(-10f, 0f, 75f), k);
         }
-        if (body != null && !body.isKinematic)
-        {
-            // keep falling with gravity, but no sliding around
-            Vector3 up = transform.up;
-            body.linearVelocity = up * Mathf.Min(0f, Vector3.Dot(body.linearVelocity, up));
-        }
+        // Something else (pause menu, a cinematic...) may switch these back on: keep them off while down.
+        if (controller != null && controller.enabled) controller.enabled = false;
+        if (shooting != null && shooting.enabled) shooting.enabled = false;
 
         if (MpConfig.BleedOutSeconds > 0f)
         {
@@ -109,6 +107,14 @@ public class MpDowned : MonoBehaviour
         if (overlayText != null)
             overlayText.text = "<size=140%>YOU ARE DOWN</size>\nA teammate can revive you: they hold <color=#FFD180>" + MpConfig.ReviveKey + "</color> next to you" +
                                (MpConfig.BleedOutSeconds > 0f ? "\n<color=#FF6050>Bleeding out in " + Mathf.CeilToInt(bleedLeft) + "s</color>" : "");
+    }
+
+    // In the physics step (where movement happens): keep falling with gravity, but no sliding or walking.
+    private void FixedUpdate()
+    {
+        if (!down || body == null || body.isKinematic) return;
+        Vector3 up = transform.up;
+        body.linearVelocity = up * Mathf.Min(0f, Vector3.Dot(body.linearVelocity, up));
     }
 
     private void OnRevive(int reviverId)

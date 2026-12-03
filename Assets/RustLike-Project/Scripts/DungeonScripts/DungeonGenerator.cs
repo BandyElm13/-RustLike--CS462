@@ -1,3 +1,4 @@
+// This file was written or refactored with the assistance of AI coding tools
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -23,6 +24,14 @@ namespace ProceduralDungeons
         [SerializeField] private bool spawnPlayerAfterGeneration = true;
         [SerializeField] private GameObject playerPrefab;
         [SerializeField] private Transform playerParent;
+
+        [Header("Powerups")]
+        [Tooltip("Powerups that can appear in rooms (Damage, Mega Laser). List one more than once to make it more likely.")]
+        [SerializeField] private GameObject[] roomPowerups;
+        [Tooltip("Chance (0-1) that a room (not the start room) gets one powerup at its center. Uses the dungeon seed.")]
+        [SerializeField, Range(0f, 1f)] private float powerupChance = 0.2f;
+        [Tooltip("Height of the powerup above the room's origin (floor).")]
+        [SerializeField] private float powerupHeight = 1f;
 
         private GameObject spawnedPlayer;
 
@@ -161,6 +170,8 @@ namespace ProceduralDungeons
                 spawnedRooms[position].SpawnEnemies(random);
             }
 
+            SpawnPowerups(orderedPositions, random);
+
             if (spawnPlayerAfterGeneration){
                 SpawnPlayer();
             }
@@ -169,6 +180,23 @@ namespace ProceduralDungeons
                 $"Generated dungeon with {spawnedRooms.Count} rooms. Seed: {GeneratedSeed}",
                 this
             );
+        }
+
+        // A few rooms get one powerup at their center (parented to the room, so ClearDungeon removes it too).
+        private void SpawnPowerups(List<Vector2Int> positions, System.Random random)
+        {
+            if (roomPowerups == null || roomPowerups.Length == 0) return;
+
+            foreach (Vector2Int position in positions)
+            {
+                if (position == Vector2Int.zero || random.NextDouble() >= powerupChance) continue;
+
+                GameObject prefab = roomPowerups[random.Next(roomPowerups.Length)];
+                if (prefab == null) continue;
+
+                Transform room = spawnedRooms[position].transform;
+                Instantiate(prefab, room.position + room.up * powerupHeight, room.rotation, room);
+            }
         }
 
         public void ClearDungeon()

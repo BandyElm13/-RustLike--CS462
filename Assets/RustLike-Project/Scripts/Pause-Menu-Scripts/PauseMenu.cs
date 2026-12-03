@@ -1,3 +1,4 @@
+// This file was written or refactored with the assistance of AI coding tools
 using System.Collections.Generic;
 using TMPro;
 using UnityEngine;
@@ -87,6 +88,10 @@ public class PauseMenu : MonoBehaviour
 
     /// <summary>True while the pause menu is open (other scripts may read this).</summary>
     public static bool IsPaused { get; private set; }
+    /// <summary>Paused in a multiplayer game: time keeps running, but this player can't be hurt or targeted.</summary>
+    public static bool MpPaused => IsPaused && MultiplayerSession.InGame;
+    // Some scenes have two PauseMenus (scene + Player prefab): only one may act on each Esc press.
+    private static int pauseKeyFrame = -1;
 
     // Domain reload may be off in the editor.
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
@@ -95,7 +100,7 @@ public class PauseMenu : MonoBehaviour
         IsPaused = false;
     }
 
-    private enum View { Main, Save, Load, Settings, Confirm }
+    private enum View { Main, Save, Load, Settings, Controls, Confirm }
 
     private bool built;
     private bool isOpen;
@@ -123,7 +128,8 @@ public class PauseMenu : MonoBehaviour
     private Texture2D scanTex, noiseTex, sweepTex;
     private Sprite roundedSprite, glowSprite;
     private TMP_Text title, titleGhostA, titleGhostB, subtitle, toast, confirmText;
-    private RectTransform viewMain, viewSlots, viewSettings, viewConfirm;
+    private RectTransform viewMain, viewSlots, viewSettings, viewControls, viewConfirm;
+    private readonly List<KeyValuePair<GameAction, PauseMenuButton>> keyButtons = new List<KeyValuePair<GameAction, PauseMenuButton>>();
     private readonly Dictionary<View, List<PauseMenuButton>> navLists = new Dictionary<View, List<PauseMenuButton>>();
     private readonly PauseMenuButton[] slotButtons = new PauseMenuButton[GameSaveSystem.SlotCount + 1];
     private readonly PauseMenuButton[] deleteButtons = new PauseMenuButton[GameSaveSystem.SlotCount + 1];
@@ -204,10 +210,18 @@ public class PauseMenu : MonoBehaviour
             waitingForMouseUp.Clear();
         }
 
-        if (Input.GetKeyDown(pauseKey))
+        // Rebinding a key: the next key press is the new binding (Esc cancels), so nothing else may read it.
+        if (isOpen && GameKeys.Capturing != null)
         {
-            if (isOpen && !closing) HandleBack();
-            else if (!isOpen) TryOpen();
+            if (GameKeys.UpdateCapture()) RefreshKeyButtons();
+            if (built && canvasRoot != null && canvasRoot.activeSelf) AnimateHologram();
+            return;
+        }
+
+        if (Input.GetKeyDown(pauseKey) && Time.frameCount != pauseKeyFrame)
+        {
+            if (isOpen && !closing) { pauseKeyFrame = Time.frameCount; HandleBack(); }
+            else if (!isOpen && CanPause(out _)) { pauseKeyFrame = Time.frameCount; Open(); }
         }
 
         if (isOpen) HandleKeyboardNavigation();
@@ -219,7 +233,7 @@ public class PauseMenu : MonoBehaviour
     public bool CanPause(out string reason)
     {
         reason = null;
-        if (isOpen) { reason = "already open"; return false; }
+        if (isOpen || IsPaused) { reason = "already open"; return false; }
         if (GameSaveSystem.IsBlockedScene(SceneManager.GetActiveScene().name)) { reason = "menu scene"; return false; }
         if (Time.timeScale == 0f) { reason = "game already paused"; return false; }
         if (Time.unscaledTime - lastBusyTime < cinematicGraceSeconds) { reason = "cinematic just ended"; return false; }
@@ -235,13 +249,6 @@ public class PauseMenu : MonoBehaviour
         return true;
     }
 
-    private void TryOpen()
-    {
-        string reason;
-        if (!CanPause(out reason)) return;
-        Open();
-    }
-
     public void Open()
     {
         if (isOpen) return;
@@ -255,8 +262,13 @@ public class PauseMenu : MonoBehaviour
         prevLock = Cursor.lockState;
         prevCursorVisible = Cursor.visible;
 
-        Time.timeScale = 0f;
-        AudioListener.pause = true;
+        // Multiplayer: the world keeps running for everyone else (enemies don't freeze); only your input stops,
+        // and you can't be hurt or targeted while the menu is open (see MpPaused).
+        if (!MultiplayerSession.InGame)
+        {
+            Time.timeScale = 0f;
+            AudioListener.pause = true;
+        }
         Cursor.lockState = CursorLockMode.None;
         Cursor.visible = true;
 
@@ -291,6 +303,7 @@ public class PauseMenu : MonoBehaviour
 
     private void RestoreGameState()
     {
+        GameKeys.CancelCapture();
         isOpen = false;
         IsPaused = false;
         Time.timeScale = prevTimeScale;
@@ -341,6 +354,7 @@ public class PauseMenu : MonoBehaviour
     private void HandleBack()
     {
         if (current == View.Main) Close();
+        else if (current == View.Controls) Show(View.Settings);
         else Show(View.Main);
     }
 
@@ -390,6 +404,7 @@ public class PauseMenu : MonoBehaviour
         viewMain.gameObject.SetActive(view == View.Main);
         viewSlots.gameObject.SetActive(view == View.Save || view == View.Load);
         viewSettings.gameObject.SetActive(view == View.Settings);
+        viewControls.gameObject.SetActive(view == View.Controls);
         viewConfirm.gameObject.SetActive(view == View.Confirm);
 
         switch (view)
@@ -397,7 +412,8 @@ public class PauseMenu : MonoBehaviour
             case View.Main: SetHeader("PAUSED", "// signal hold //"); break;
             case View.Save: SetHeader("SAVE GAME", "// choose a slot //"); RefreshSlots(); break;
             case View.Load: SetHeader("LOAD GAME", "// choose a slot //"); RefreshSlots(); break;
-            case View.Settings: SetHeader("SETTINGS", "// audio //"); break;
+            case View.Settings: SetHeader("SETTINGS", "// audio + controls //"); break;
+            case View.Controls: SetHeader("CONTROLS", "// click an action, then press a key //"); RefreshKeyButtons(); break;
             case View.Confirm: SetHeader("CONFIRM", "// are you sure? //"); break;
         }
         if (EventSystem.current != null) EventSystem.current.SetSelectedGameObject(null);
@@ -770,6 +786,7 @@ public class PauseMenu : MonoBehaviour
         BuildMainView(content);
         BuildSlotsView(content);
         BuildSettingsView(content);
+        BuildControlsView(content);
         BuildConfirmView(content);
 
         // footer + toast
@@ -880,7 +897,42 @@ public class PauseMenu : MonoBehaviour
         SliderRow(viewSettings, "Master Volume", GameAudioSettings.Master, GameAudioSettings.SetMaster, 170f);
         SliderRow(viewSettings, "Music Volume", GameAudioSettings.Music, GameAudioSettings.SetMusic, 50f);
         SliderRow(viewSettings, "SFX Volume", GameAudioSettings.Sfx, GameAudioSettings.SetSfx, -70f);
+        list.Add(MakeButton(viewSettings, "Controls", new Vector2(0f, -160f), () => Show(View.Controls)));
         list.Add(MakeButton(viewSettings, "Back", new Vector2(0f, -250f), () => Show(View.Main)));
+    }
+
+    // Rebindable keys (GameKeys): two columns of "Action  Key" buttons; click one, then press the new key.
+    private void BuildControlsView(RectTransform parent)
+    {
+        viewControls = NewView(parent, "View_Controls");
+        List<PauseMenuButton> list = new List<PauseMenuButton>();
+        navLists[View.Controls] = list;
+        keyButtons.Clear();
+
+        int rows = (GameKeys.Count + 1) / 2;
+        for (int i = 0; i < GameKeys.Count; i++)
+        {
+            GameAction action = (GameAction)i;
+            Vector2 pos = new Vector2(i < rows ? -195f : 195f, 190f - (i % rows) * 72f);
+            PauseMenuButton b = MakeButton(viewControls, "Key_" + action, pos, () => { GameKeys.BeginCapture(action); RefreshKeyButtons(); },
+                                           30f, new Vector2(370f, 64f), false);
+            if (b.label != null) { b.label.enableAutoSizing = true; b.label.fontSizeMin = 18f; b.label.fontSizeMax = 30f; } // long key names shrink
+            keyButtons.Add(new KeyValuePair<GameAction, PauseMenuButton>(action, b));
+            list.Add(b);
+        }
+        list.Add(MakeButton(viewControls, "Reset Keys", new Vector2(-195f, -265f), () => { GameKeys.ResetAll(); RefreshKeyButtons(); }, 36f, new Vector2(370f, 64f), true));
+        list.Add(MakeButton(viewControls, "Back", new Vector2(195f, -265f), () => Show(View.Settings), 36f, new Vector2(370f, 64f), true));
+        RefreshKeyButtons();
+    }
+
+    private void RefreshKeyButtons()
+    {
+        foreach (var kv in keyButtons)
+        {
+            if (kv.Value == null) continue;
+            string key = GameKeys.Capturing == kv.Key ? "<color=#FFFFFF>press a key...</color>" : GameKeys.KeyName(kv.Key);
+            kv.Value.SetLabel(GameKeys.ActionName(kv.Key) + "   <color=#FFD180>" + key + "</color>");
+        }
     }
 
     private void BuildConfirmView(RectTransform parent)

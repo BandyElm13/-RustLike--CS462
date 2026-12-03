@@ -1,3 +1,4 @@
+// This file was written or refactored with the assistance of AI coding tools
 using TMPro;
 using UnityEngine;
 using UnityEngine.UI;

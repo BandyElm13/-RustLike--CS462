@@ -1,3 +1,4 @@
+// This file was written or refactored with the assistance of AI coding tools
 using TMPro;
 using UnityEngine;
 using UnityEngine.UI;
@@ -88,6 +89,7 @@ public class ActivePowerupsPanel : MonoBehaviour
             float y = height * 0.5f - header - rowHeight * (i + 0.5f) - 4f;
             TextMeshProUGUI row = HoloPanel.NewText(holo.Content, "Row" + (i + 1), "", 24f, HoloPanel.Orange, font);
             row.alignment = TextAlignmentOptions.Left;
+            row.enableAutoSizing = true; row.fontSizeMin = 16f; row.fontSizeMax = 24f; // long statuses ("x3  9 shots left") shrink instead of spilling out
             HoloPanel.Center(row.rectTransform, new Vector2(0f, y), new Vector2(width - 40f, rowHeight));
             rowTexts[i] = row;
         }

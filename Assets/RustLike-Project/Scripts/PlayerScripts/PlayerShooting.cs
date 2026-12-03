@@ -1,3 +1,4 @@
+// This file was written or refactored with the assistance of AI coding tools
 using UnityEngine;
 
 /// <summary>
@@ -46,6 +47,12 @@ public class PlayerShooting : MonoBehaviour
     [SerializeField, Range(0f, 1f)] private float shootVolume = 0.6f;
     [SerializeField] private Vector2 shootPitchRange = new Vector2(0.9f, 1.1f);
 
+    [Header("While the Damage powerup is active")]
+    [Tooltip("Tracer and impact color while Damage Multiplier is above 1.")]
+    [SerializeField] private Color damageTracerColor = new Color(1f, 0.15f, 0.1f, 1f);
+    [Tooltip("Shot sound pitch is multiplied by this while boosted (lower = heavier).")]
+    [SerializeField] private float damagePitchMultiplier = 0.8f;
+
     [Header("Aim Down Sights (hold right mouse)")]
     [Tooltip("The hand/gun model under the camera. Falls back to a camera child named 'Player-Hand'.")]
     [SerializeField] private Transform handModel;
@@ -67,6 +74,8 @@ public class PlayerShooting : MonoBehaviour
 
     /// <summary>Sets a custom color for the laser beam and impact sparks (null = default orange).</summary>
     public void SetLaserColor(Color? color) => laserColorOverride = color;
+
+    private bool Boosted => DamageMultiplier > 1.01f;
 
     private void Start()
     {
@@ -145,7 +154,7 @@ public class PlayerShooting : MonoBehaviour
 
         if (shootSound != null)
         {
-            shootAudio.pitch = Random.Range(shootPitchRange.x, shootPitchRange.y);
+            shootAudio.pitch = Random.Range(shootPitchRange.x, shootPitchRange.y) * (Boosted ? damagePitchMultiplier : 1f);
             shootAudio.PlayOneShot(shootSound, shootVolume * GameAudioSettings.Sfx);
         }
 
@@ -164,12 +173,13 @@ public class PlayerShooting : MonoBehaviour
             if (h.distance < closest) { closest = h.distance; hit = h; didHit = true; }
         }
 
+        Color? tint = laserColorOverride ?? (Boosted ? damageTracerColor : (Color?)null);
         if (tracerPrefab != null)
         {
             BulletTracer tracer = Instantiate(tracerPrefab);
-            if (laserColorOverride.HasValue)
+            if (tint.HasValue)
             {
-                Color c = laserColorOverride.Value;
+                Color c = tint.Value;
                 tracer.coreColor = Color.Lerp(c, Color.white, 0.55f);
                 tracer.tailColor = c;
             }
@@ -185,7 +195,7 @@ public class PlayerShooting : MonoBehaviour
             if (impactSparks)
             {
                 bool onEnemy = enemy != null;
-                Color c = laserColorOverride ?? (onEnemy ? new Color(1f, 0.45f, 0.1f) : new Color(1f, 0.85f, 0.55f));
+                Color c = tint ?? (onEnemy ? new Color(1f, 0.45f, 0.1f) : new Color(1f, 0.85f, 0.55f));
                 ShotEffects.Sparks(hit.point, hit.normal, c, onEnemy ? 9 : 5, onEnemy ? 7f : 4f, 0.05f, 0.22f);
                 ShotEffects.Flash(hit.point + hit.normal * 0.05f, c, onEnemy ? 0.45f : 0.3f, 0.06f);
             }

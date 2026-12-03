@@ -1,3 +1,4 @@
+// This file was written or refactored with the assistance of AI coding tools
 using System;
 using System.Collections.Concurrent;
 using System.Collections.Generic;
@@ -49,8 +50,18 @@ public sealed class MpWriter
 public sealed class MpReader
 {
     private readonly BinaryReader r;
+    private readonly byte[] data;
     public readonly MpMsg Type;
-    public MpReader(byte[] data) { r = new BinaryReader(new MemoryStream(data), Encoding.UTF8); Type = (MpMsg)r.ReadByte(); }
+    public MpReader(byte[] data) { this.data = data; r = new BinaryReader(new MemoryStream(data), Encoding.UTF8); Type = (MpMsg)r.ReadByte(); }
+    private MpReader(byte[] data, long position)
+    {
+        this.data = data;
+        var ms = new MemoryStream(data) { Position = position };
+        r = new BinaryReader(ms, Encoding.UTF8);
+        Type = (MpMsg)data[0];
+    }
+    /// <summary>A second reader at the same spot (so several listeners can each read the same message).</summary>
+    public MpReader Fork() => new MpReader(data, r.BaseStream.Position);
     public int Int() => r.ReadInt32();
     public float Float() => r.ReadSingle();
     public bool Bool() => r.ReadBoolean();
@@ -93,8 +104,6 @@ public sealed class MpConnection : MpLink
     private readonly object sendLock = new object();
     private int closed;
     private int reported;
-
-    public bool IsOpen => closed == 0;
 
     public MpConnection(int id, TcpClient client, ConcurrentQueue<MpEvent> inbox) : base(id)
     {

@@ -1,3 +1,4 @@
+// This file was written or refactored with the assistance of AI coding tools
 using UnityEngine;
 
 /// <summary>
@@ -47,9 +48,9 @@ public static class ShotEffects
     // ------------------------------------------------------------------ effects
 
     /// <summary>Burst of small glowing streaks flying off a surface.</summary>
-    public static void Sparks(Vector3 position, Vector3 normal, Color color, int count = 8, float speed = 6f, float size = 0.05f, float lifetime = 0.25f)
+    public static ParticleSystem Sparks(Vector3 position, Vector3 normal, Color color, int count = 8, float speed = 6f, float size = 0.05f, float lifetime = 0.25f)
     {
-        if (GlowMaterial == null) return;
+        if (GlowMaterial == null) return null;
         ParticleSystem ps = NewSystem("Sparks", position, Quaternion.LookRotation(normal.sqrMagnitude > 0.0001f ? normal : Vector3.up));
 
         var main = ps.main;
@@ -76,12 +77,13 @@ public static class ShotEffects
         r.lengthScale = 2f;
 
         ps.Play();
+        return ps;
     }
 
     /// <summary>One soft glow that pops at full size and fades (muzzle / impact flash).</summary>
-    public static void Flash(Vector3 position, Color color, float size, float lifetime = 0.06f)
+    public static ParticleSystem Flash(Vector3 position, Color color, float size, float lifetime = 0.06f)
     {
-        if (GlowMaterial == null) return;
+        if (GlowMaterial == null) return null;
         ParticleSystem ps = NewSystem("Flash", position, Quaternion.identity);
 
         var main = ps.main;
@@ -99,6 +101,7 @@ public static class ShotEffects
 
         FadeOut(ps);
         ps.Play();
+        return ps;
     }
 
     /// <summary>Brief point light that fades out (keep for big moments; lights are costly).</summary>

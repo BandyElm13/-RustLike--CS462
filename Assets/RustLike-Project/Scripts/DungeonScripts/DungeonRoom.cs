@@ -1,3 +1,4 @@
+// This file was written or refactored with the assistance of AI coding tools
 using System.Collections.Generic;
 using UnityEngine;
 
@@ -35,20 +36,6 @@ namespace ProceduralDungeons
         private void CacheConnections()
         {
             connections = GetComponentsInChildren<RoomConnection>(true);
-        }
-
-        public bool HasConnection(DungeonDirection direction)
-        {
-            if (connections == null)
-                CacheConnections();
-
-            foreach (RoomConnection connection in connections)
-            {
-                if (connection != null && connection.direction == direction)
-                    return true;
-            }
-
-            return false;
         }
 
         public IEnumerable<RoomConnection> GetConnections()

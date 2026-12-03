@@ -1,3 +1,4 @@
+// This file was written or refactored with the assistance of AI coding tools
 using UnityEngine;
 
 /// <summary>
@@ -33,6 +34,11 @@ public class GunEnemyStats : EnemyStats
     [SerializeField, Range(0.2f, 1f)] private float preferredRangeFraction = 0.6f;
     [Tooltip("Smart AI: keep moving (strafe) while aiming and shooting.")]
     [SerializeField] private bool strafeWhileShooting = true;
+
+    [Header("Shot tracer")]
+    [Tooltip("Color of the streak drawn for each enemy shot (Resources/Tracer).")]
+    [SerializeField] private Color tracerColor = new Color(1f, 0.2f, 0.15f, 1f);
+    private static BulletTracer tracerPrefab;
 
     public GunPhase Phase { get; private set; } = GunPhase.Idle;
 
@@ -150,8 +156,27 @@ public class GunEnemyStats : EnemyStats
         // Live LOS required at fire time (occlusion / out of range cancels the shot)
         if (!HasLineOfSight(eyeHeight, losAndHitscanMask, muzzle)) return;
         if (Procedural != null) Procedural.PlayShot(); // per-shot recoil (EnemyProceduralAnimator)
+        ShowShot();
         NetNotifyAttack(0); // multiplayer: teammates see the shot
         DamagePlayer(ScaledDamage(exampleDamage)); // the local player, or (multiplayer) a teammate
+    }
+
+    /// <summary>Draws this enemy's shot streak toward its target (multiplayer copies call it too).</summary>
+    public void ShowShot()
+    {
+        if (tracerPrefab == null)
+        {
+            GameObject go = Resources.Load<GameObject>("Tracer");
+            if (go == null) return;
+            tracerPrefab = go.GetComponent<BulletTracer>();
+            if (tracerPrefab == null) return;
+        }
+        Vector3 from = muzzle != null ? muzzle.position : transform.position + transform.up * eyeHeight;
+        Vector3 to = player != null ? player.position + player.up * 1.2f : from + transform.forward * sightRange;
+        BulletTracer t = Instantiate(tracerPrefab);
+        t.coreColor = Color.Lerp(tracerColor, Color.white, 0.4f);
+        t.tailColor = tracerColor;
+        t.Fire(from, to);
     }
 
     protected override void OnDrawGizmosSelected()

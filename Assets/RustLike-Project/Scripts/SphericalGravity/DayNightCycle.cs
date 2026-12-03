@@ -1,3 +1,4 @@
+// This file was written or refactored with the assistance of AI coding tools
 using UnityEngine;
 
 /// <summary>
@@ -5,10 +6,10 @@ using UnityEngine;
 /// inside). It orbits the planet center at an adjustable speed and keeps the light pointed at
 /// the planet, so the side facing the star is day and the far side is night.
 ///
-/// The star's sphere is switched to a material that ignores fog (Resources/StarNoFog), so it
-/// stays bright from far away instead of fading into the fog color. It glows: the sphere is HDR
-/// bright, a soft camera-facing halo (Resources/StarGlow) surrounds it, and a scene-only Bloom
-/// volume is added at runtime (post-processing is switched on for the player camera).
+/// Its look is saved in the Planet-1 scene: the sphere uses Baked/Star/StarSphere.mat (no fog, HDR), the
+/// "StarGlow" child uses Baked/Star/StarGlow.mat, and the "StarBloomVolume" child uses
+/// Baked/Star/StarBloomProfile (the player camera there has post-processing on). Edit those assets to
+/// change the look. At runtime it only orbits, aims the light and turns the halo toward the camera.
 /// </summary>
 public class DayNightCycle : MonoBehaviour
 {
@@ -21,35 +22,12 @@ public class DayNightCycle : MonoBehaviour
     [SerializeField] private float timeScale = 1f;
     [Tooltip("Axis the star orbits around (world space). Tilt it for seasons-like angles.")]
     [SerializeField] private Vector3 orbitAxis = new Vector3(0f, 0.2f, 1f);
-    [Tooltip("Keep the star at its current distance from the planet (else use Orbit Radius).")]
-    [SerializeField] private bool keepStartDistance = true;
-    [SerializeField] private float orbitRadius = 600f;
 
     [Header("Night speed")]
     [Tooltip("Optional: make nights pass faster/slower than days for the player. 1 = constant speed.")]
     [SerializeField] private float nightSpeedMultiplier = 1f;
     [Tooltip("Player used to judge day/night for Night Speed Multiplier. Empty = object tagged Player.")]
     [SerializeField] private Transform player;
-
-    [Header("Visible through fog")]
-    [Tooltip("Material for the star sphere that ignores fog. Empty = Resources/StarNoFog.")]
-    [SerializeField] private Material noFogMaterial;
-    [SerializeField, ColorUsage(false, true)] private Color starColor = new Color(1f, 0.95f, 0.85f, 1f);
-    [Tooltip("HDR brightness of the sphere. Above 1 makes it glow with bloom.")]
-    [SerializeField] private float starIntensity = 6f;
-
-    [Header("Glow")]
-    [Tooltip("Soft halo billboard around the star (ignores fog). Empty = Resources/StarGlow.")]
-    [SerializeField] private Material glowMaterial;
-    [SerializeField, ColorUsage(false, true)] private Color glowColor = new Color(1f, 0.75f, 0.45f, 1f);
-    [SerializeField] private float glowIntensity = 1.5f;
-    [Tooltip("Halo diameter as a multiple of the sphere's size.")]
-    [SerializeField] private float glowSize = 6f;
-    [Tooltip("Add a Bloom post-process (planet scene only) and turn on post-processing for the player camera.")]
-    [SerializeField] private bool addBloom = true;
-    [SerializeField] private float bloomIntensity = 1.2f;
-    [SerializeField] private float bloomThreshold = 1.1f;
-    [SerializeField, Range(0f, 1f)] private float bloomScatter = 0.75f;
 
     private Light starLight;
     private Transform glow;
@@ -58,29 +36,21 @@ public class DayNightCycle : MonoBehaviour
     /// <summary>0..1 through the current cycle (useful for UI / sky tweaks).</summary>
     public float CycleProgress { get; private set; }
 
+    private const string GlowName = "StarGlow";
+
     private void Start()
     {
-        if (planetCenter == null)
-        {
-            GravityAttractor attractor = GravityAttractor.Main != null
-                ? GravityAttractor.Main
-                : FindAnyObjectByType<GravityAttractor>();
-            if (attractor != null) planetCenter = attractor.transform;
-        }
-
+        if (planetCenter == null) planetCenter = FindPlanet();
         starLight = GetComponentInChildren<Light>();
+        glow = transform.Find(GlowName); // baked in the editor
+    }
 
-        if (planetCenter != null && !keepStartDistance)
-        {
-            Vector3 dir = transform.position - planetCenter.position;
-            if (dir.sqrMagnitude < 0.01f) dir = Vector3.up;
-            transform.position = planetCenter.position + dir.normalized * orbitRadius;
-        }
-
-        SetUpVisuals();
-        CreateGlow();
-        if (addBloom) SetUpBloom();
-        AimLight();
+    private static Transform FindPlanet()
+    {
+        GravityAttractor attractor = GravityAttractor.Main != null
+            ? GravityAttractor.Main
+            : FindAnyObjectByType<GravityAttractor>();
+        return attractor != null ? attractor.transform : null;
     }
 
     // Halo always faces the camera.
@@ -97,52 +67,6 @@ public class DayNightCycle : MonoBehaviour
         FirstPersonController fpc = FindAnyObjectByType<FirstPersonController>();
         if (fpc != null && fpc.Camera != null) return fpc.Camera;
         return Camera.main;
-    }
-
-    private void CreateGlow()
-    {
-        if (glowMaterial == null) glowMaterial = Resources.Load<Material>("StarGlow");
-        if (glowMaterial == null || glowSize <= 0f) return;
-
-        GameObject quad = GameObject.CreatePrimitive(PrimitiveType.Quad);
-        quad.name = "StarGlow";
-        Destroy(quad.GetComponent<Collider>());
-        glow = quad.transform;
-        glow.SetParent(transform, false);
-        glow.localPosition = Vector3.zero;
-        glow.localScale = Vector3.one * glowSize; // relative to the sphere (default sphere = 1 unit)
-
-        Material m = new Material(glowMaterial);
-        m.SetTexture("_MainTex", ShotEffects.SoftGlowTexture());
-        m.SetColor("_Color", glowColor * glowIntensity);
-        MeshRenderer r = quad.GetComponent<MeshRenderer>();
-        r.sharedMaterial = m;
-        r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
-        r.receiveShadows = false;
-    }
-
-    // Bloom only for this scene: a runtime global Volume, plus post-processing on the player camera.
-    private void SetUpBloom()
-    {
-        Camera cam = FindViewCamera();
-        if (cam != null)
-        {
-            var data = cam.GetComponent<UnityEngine.Rendering.Universal.UniversalAdditionalCameraData>();
-            if (data != null) data.renderPostProcessing = true;
-        }
-
-        GameObject volumeObject = new GameObject("StarBloomVolume");
-        volumeObject.transform.SetParent(transform, false);
-        var volume = volumeObject.AddComponent<UnityEngine.Rendering.Volume>();
-        volume.isGlobal = true;
-        volume.priority = 10f;
-
-        var profile = ScriptableObject.CreateInstance<UnityEngine.Rendering.VolumeProfile>();
-        var bloom = profile.Add<UnityEngine.Rendering.Universal.Bloom>(true);
-        bloom.intensity.Override(bloomIntensity);
-        bloom.threshold.Override(bloomThreshold);
-        bloom.scatter.Override(bloomScatter);
-        volume.profile = profile;
     }
 
     private void Update()
@@ -180,24 +104,5 @@ public class DayNightCycle : MonoBehaviour
         Vector3 up = (player.position - planetCenter.position).normalized;
         Vector3 toStar = (transform.position - planetCenter.position).normalized;
         return Vector3.Dot(up, toStar) < 0f; // star is below the player's horizon
-    }
-
-    private void SetUpVisuals()
-    {
-        if (noFogMaterial == null) noFogMaterial = Resources.Load<Material>("StarNoFog");
-
-        foreach (Renderer r in GetComponentsInChildren<Renderer>())
-        {
-            // A light inside a sphere: the sphere must never block or shadow its own light.
-            r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
-            r.receiveShadows = false;
-
-            if (noFogMaterial != null)
-            {
-                Material m = new Material(noFogMaterial);
-                m.SetColor("_Color", starColor * starIntensity);
-                r.sharedMaterial = m;
-            }
-        }
     }
 }

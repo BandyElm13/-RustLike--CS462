@@ -1,3 +1,4 @@
+// This file was written or refactored with the assistance of AI coding tools
 using System.Collections.Generic;
 using System.Text;
 using TMPro;
@@ -43,7 +44,6 @@ public class Screen1Script : MonoBehaviour
     [SerializeField] private float refreshInterval = 0.1f;
 
     [Header("Monitor View")]
-    [SerializeField] private KeyCode interactKey = KeyCode.E;
     [Tooltip("How far from the player's camera a monitor can be used (they're high above the window).")]
     [SerializeField] private float interactDistance = 8f;
     [Tooltip("Aim assist: a monitor also counts if it's within this many degrees of the crosshair. 0 = crosshair only.")]
@@ -185,7 +185,7 @@ public class Screen1Script : MonoBehaviour
 
     private void UpdateLookPrompt()
     {
-        bool pressed = Input.GetKeyDown(interactKey);
+        bool pressed = GameKeys.Down(GameAction.Interact);
         if (ShipCinematics.IsPlaying || shipController.IsBusy)
         {
             if (debugInteraction && pressed)
@@ -212,7 +212,7 @@ public class Screen1Script : MonoBehaviour
             ShipCinematics.HidePrompt(this);
             return;
         }
-        ShipCinematics.ShowPrompt(this, $"[{interactKey}] Use {MonitorLabel(best)}");
+        ShipCinematics.ShowPrompt(this, $"[{GameKeys.KeyName(GameAction.Interact)}] Use {MonitorLabel(best)}");
         if (pressed) EnterView(best);
     }
 
@@ -249,7 +249,7 @@ public class Screen1Script : MonoBehaviour
                 if (!viewing) return;
             }
 
-            if (Input.GetKeyDown(interactKey) || Input.GetKeyDown(KeyCode.Escape) || Input.GetKeyDown(KeyCode.Backspace))
+            if (GameKeys.Down(GameAction.Interact) || Input.GetKeyDown(KeyCode.Escape) || Input.GetKeyDown(KeyCode.Backspace))
             {
                 exiting = true;
                 exitStartTime = Time.unscaledTime;
@@ -407,7 +407,7 @@ public class Screen1Script : MonoBehaviour
         }
 
         if (viewing) sb.Append("<size=65%>[W/S] SELECT   [A/D] MONITORS   [E/ESC] EXIT</size>");
-        else sb.Append("<size=65%>LOOK HERE + [").Append(interactKey).Append("] TO USE</size>");
+        else sb.Append("<size=65%>LOOK HERE + [").Append(GameKeys.KeyName(GameAction.Interact)).Append("] TO USE</size>");
         return sb.ToString();
     }
 

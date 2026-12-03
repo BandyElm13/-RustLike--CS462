@@ -1,3 +1,4 @@
+// This file was written or refactored with the assistance of AI coding tools
 using System.Collections;
 using UnityEngine;
 using UnityEngine.SceneManagement;
@@ -53,6 +54,7 @@ public class PressPlay : MonoBehaviour
         ShipState.ResetRun(); // new run: ship back at its home planet with a full tank (HubScripts)
         ProceduralDungeons.DungeonRunState.ResetRun(); //Generate a new dungeon for the new run
         PowerupInventory.ResetRun(); // new run: empty hotbar (it carries over between scenes otherwise)
+        WaveManager.ResetRun(); // new run: start again from wave 1
         SceneManager.LoadScene(sceneToLoad);
     }
 

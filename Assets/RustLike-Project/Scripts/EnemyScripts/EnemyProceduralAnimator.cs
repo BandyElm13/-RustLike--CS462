@@ -1,3 +1,4 @@
+// This file was written or refactored with the assistance of AI coding tools
 using System;
 using System.Collections.Generic;
 using UnityEngine;
@@ -386,7 +387,6 @@ public class EnemyProceduralAnimator : MonoBehaviour
     private ParticleSystem sparks;
     private bool sparkFailed;
 
-    public bool IsDying => dying;
     public bool HasVisual => visual != null && hasBaseline;
 
     // ------------------------------------------------------------------ setup

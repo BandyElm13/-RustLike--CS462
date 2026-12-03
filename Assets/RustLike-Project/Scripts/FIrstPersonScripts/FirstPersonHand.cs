@@ -1,3 +1,4 @@
+// This file was written or refactored with the assistance of AI coding tools
 using System.Collections.Generic;
 using UnityEngine;
 
@@ -57,13 +58,10 @@ public class FirstPersonHand : MonoBehaviour
                          DefIdle = "Def_Idle", DefRun = "Def_Run", DefReceive = "Def_Receive";
 
     public Side HandSide => side;
-    /// <summary>True while a one-shot animation (shoot, grab, insert, receive) is playing.</summary>
-    public bool IsPlayingAction => currentAction != null;
     /// <summary>True while a grab, insert or receive animation is playing (shooting doesn't count).</summary>
     public bool IsPlayingPowerupAction => currentAction != null && currentAction != GunShoot;
     /// <summary>How many arm-panel USBs are visible (0 to the number of stacked USBs).</summary>
     public int StackCount => stackCount;
-    public int StackCapacity => stackedUsbRenderers.Count;
 
     private Animator animator;
     private readonly Dictionary<string, float> clipLengths = new Dictionary<string, float>();
@@ -161,21 +159,23 @@ public class FirstPersonHand : MonoBehaviour
 
     /// <summary>Right hand: insert the USB into the other arm. The USB starts visible and hides on OnInsertSwap.</summary>
     /// <param name="usbsAlreadyStacked">USBs already on the other arm; each shifts the hand's X offset by insertOffsetXPerUsb.</param>
-    public bool PlayInsert(int usbsAlreadyStacked = 0)
+    public bool PlayInsert(int usbsAlreadyStacked = 0, float speed = 1f)
     {
         if (side != Side.Right || IsPlayingPowerupAction) return false;
         SetRenderers(heldUsbRenderers, true);
         activeInsertOffset = insertPositionOffset + new Vector3(insertOffsetXPerUsb * Mathf.Max(0, usbsAlreadyStacked), 0f, 0f);
         insertOffsetActive = true;
+        animator.speed = speed; // back to 1 in FinishAction
         CrossFadeTo(GunInsert, crossFade);
         BeginAction(GunInsert);
         return true;
     }
 
     /// <summary>Left hand: receive the USB. Each OnReceiveSwap shows the next stacked USB.</summary>
-    public bool PlayReceive()
+    public bool PlayReceive(float speed = 1f)
     {
         if (side != Side.Left || IsPlayingPowerupAction) return false;
+        animator.speed = speed; // back to 1 in FinishAction
         CrossFadeTo(DefReceive, crossFade);
         BeginAction(DefReceive);
         return true;
@@ -193,6 +193,7 @@ public class FirstPersonHand : MonoBehaviour
     {
         if (stackCount <= 0) return;
         stackCount--;
+        SparkAt(stackedUsbRenderers[stackCount]); // the used-up USB shorts out as it disappears
         SetRenderers(stackedUsbRenderers[stackCount], false);
     }
 
@@ -223,6 +224,29 @@ public class FirstPersonHand : MonoBehaviour
 
     // ---------------------------------------------------------------- Internals
 
+    // Small electric spark burst + flash at the middle of a USB (close to the camera, so it's kept tiny).
+    // The hands are drawn by their own overlay camera (only the hands' layer, near clip 0.1); the main camera
+    // can't see this close (near clip 0.3) and is drawn under the hands. So the effects go on the hands' layer,
+    // parented to this hand and simulated locally, so they show up and move with the arm.
+    private void SparkAt(Renderer[] usb)
+    {
+        if (usb == null || usb.Length == 0 || usb[0] == null) return;
+        Bounds b = usb[0].bounds;
+        for (int i = 1; i < usb.Length; i++) if (usb[i] != null) b.Encapsulate(usb[i].bounds);
+        Color electric = new Color(0.55f, 0.85f, 1f);
+        OnHandLayer(ShotEffects.Sparks(b.center, usb[0].transform.up, electric, 10, 1.5f, 0.012f, 0.3f), usb[0].gameObject.layer);
+        OnHandLayer(ShotEffects.Flash(b.center, electric, 0.08f, 0.08f), usb[0].gameObject.layer);
+    }
+
+    private void OnHandLayer(ParticleSystem ps, int layer)
+    {
+        if (ps == null) return;
+        ps.gameObject.layer = layer;
+        ps.transform.SetParent(transform, true);
+        var main = ps.main;
+        main.simulationSpace = ParticleSystemSimulationSpace.Local;
+    }
+
     private void BeginAction(string state)
     {
         currentAction = state;
@@ -235,6 +259,7 @@ public class FirstPersonHand : MonoBehaviour
         if (currentAction == GunGrab || currentAction == GunInsert)
             SetRenderers(heldUsbRenderers, false);
         insertOffsetActive = false;
+        animator.speed = 1f;
 
         currentAction = null;
         CrossFadeToLocomotion();

@@ -1,3 +1,4 @@
+// This file was written or refactored with the assistance of AI coding tools
 using System;
 using System.Collections.Concurrent;
 using System.Collections.Generic;
@@ -27,6 +28,7 @@ public class MpPlayer
     public float BleedOutLeft;
     public int Score;                 // this player's share of the team score
     public bool OwnsCombat;           // runs the shared enemies / waves in their scene (MpEnemySync)
+    public bool Paused;               // has the pause menu open (enemies leave them alone; team panel says PAUSED)
 
     public Color Color => MpConfig.SlotColor(Slot);
     public string ColorHex => ColorUtility.ToHtmlStringRGB(Color);
@@ -364,6 +366,7 @@ public class MultiplayerSession : MonoBehaviour
         ShipState.ResetRun();
         ProceduralDungeons.DungeonRunState.ResetRun();
         PowerupInventory.ResetRun();
+        WaveManager.ResetRun(); // new run: start again from wave 1
         SetDungeonSeed(seed); // same dungeon layout for everyone (each player still enters on their own)
 
         Time.timeScale = 1f;
@@ -409,6 +412,17 @@ public class MultiplayerSession : MonoBehaviour
 
     /// <summary>Shared-enemy message. to = player id, or -1 for everyone else. Build with CombatWriter.</summary>
     public static MpWriter CombatWriter(int to) => new MpWriter(MpMsg.Combat).Int(LocalId).Int(to);
+
+    // Each listener (MpEnemySync, MpGameScene shots) gets its own reader, so one can't skip past another's data.
+    private static void RaiseCombat(int from, MpReader r)
+    {
+        if (CombatReceived == null) return;
+        foreach (Action<int, MpReader> h in CombatReceived.GetInvocationList())
+        {
+            try { h(from, r.Fork()); }
+            catch (Exception ex) { Debug.LogWarning("Multiplayer: combat listener failed: " + ex.Message); }
+        }
+    }
 
     public static void SendCombat(int to, MpWriter w)
     {
@@ -563,8 +577,8 @@ public class MultiplayerSession : MonoBehaviour
                 {
                     if (r.Int() != from.Id) break; // must be from the sender itself
                     int to = r.Int();
-                    if (to == -1) { BroadcastExcept(e.ConnId, e.Data); CombatReceived?.Invoke(from.Id, r); }
-                    else if (to == localId) CombatReceived?.Invoke(from.Id, r);
+                    if (to == -1) { BroadcastExcept(e.ConnId, e.Data); RaiseCombat(from.Id, r); }
+                    else if (to == localId) RaiseCombat(from.Id, r);
                     else if (clients.TryGetValue(to, out MpLink tc)) tc.Send(e.Data);
                     break;
                 }
@@ -732,7 +746,7 @@ public class MultiplayerSession : MonoBehaviour
                 {
                     int from = r.Int();
                     r.Int(); // to: the host only sends us what's for us or everyone
-                    if (from != localId) CombatReceived?.Invoke(from, r);
+                    if (from != localId) RaiseCombat(from, r);
                     break;
                 }
                 case MpMsg.Ended:
@@ -797,6 +811,7 @@ public class MultiplayerSession : MonoBehaviour
         }
         me.HasState = true;
         me.OwnsCombat = MpEnemySync.IsAuthority;
+        me.Paused = PauseMenu.IsPaused;
 
         byte[] msg = WriteState(me);
         if (isHost) Broadcast(msg);
@@ -806,7 +821,7 @@ public class MultiplayerSession : MonoBehaviour
     private static byte[] WriteState(MpPlayer p)
     {
         return new MpWriter(MpMsg.State).Int(p.Id).Str(p.Scene).Bool(p.ShipFrame).Vec(p.Position).Rot(p.Rotation)
-            .Int(p.Health).Int(p.MaxHealth).Bool(p.Downed).Bool(p.Dead).Float(p.BleedOutLeft).Int(p.Score).Bool(p.OwnsCombat).ToArray();
+            .Int(p.Health).Int(p.MaxHealth).Bool(p.Downed).Bool(p.Dead).Float(p.BleedOutLeft).Int(p.Score).Bool(p.OwnsCombat).Bool(p.Paused).ToArray();
     }
 
     // Host reads straight from the client (no id first); clients read after the id.
@@ -825,6 +840,7 @@ public class MultiplayerSession : MonoBehaviour
         p.BleedOutLeft = r.Float();
         p.Score = r.Int();
         p.OwnsCombat = r.Bool();
+        p.Paused = r.Bool();
         p.HasState = true;
 
         if (!had) return;
@@ -871,4 +887,39 @@ public class MultiplayerSession : MonoBehaviour
             if (!players.Exists(p => p.Slot == s)) return s;
         return players.Count;
     }
+}
+
+/// <summary>Multiplayer settings (edit the defaults here).</summary>
+public static class MpConfig
+{
+    public const int MaxPlayers = 4;
+    public const int ProtocolVersion = 3; // 3: State carries Paused; Combat sub 10 = shots
+
+    public static int Port = 7777;
+    public static int DiscoveryPort = 47777;
+    public static float SendRate = 15f;
+    public static string MainMenuScene = "Main Menu";
+    public static string StartScene = "Hub";
+    public static string DeathScene = "DeathScene";
+    public static KeyCode ReviveKey => GameKeys.Get(GameAction.Revive); // rebindable (Settings > Controls)
+    public static float ReviveRange = 3f;
+    public static float ReviveHoldSeconds = 3f;
+    public static int ReviveHealthPercent = 50;
+    public static float BleedOutSeconds = 90f;
+    /// <summary>Scenes where every player keeps their own enemies (not shared). The Hub has no combat.</summary>
+    public static string[] PerPlayerScenes = { }; // the Dungeon is shared too now (same seed = same enemies on every PC)
+    /// <summary>Shared enemy updates per second (sent by whoever runs the enemies in that scene).</summary>
+    public static float EnemySyncRate = 10f;
+
+    /// <summary>Slot colours, matching the astronaut concepts: yellow, red, blue, green.</summary>
+    public static readonly Color[] SlotColors =
+    {
+        new Color(0.94f, 0.80f, 0.13f), // 1 yellow / gold trim from the concept art
+        new Color(0.82f, 0.12f, 0.14f), // 2 red glow from the concept art
+        new Color(0.07f, 0.48f, 0.95f), // 3 blue glow from the concept art
+        new Color(0.39f, 0.86f, 0.41f), // 4 green glow from the concept art
+    };
+    public static readonly string[] SlotColorNames = { "Yellow", "Red", "Blue", "Green" };
+
+    public static Color SlotColor(int slot) => SlotColors[Mathf.Clamp(slot, 0, SlotColors.Length - 1)];
 }

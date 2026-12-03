@@ -1,3 +1,4 @@
+// This file was written or refactored with the assistance of AI coding tools
 using UnityEngine;
 
 /// <summary>
@@ -50,7 +51,6 @@ public class EnemyAnimations : MonoBehaviour
     private float attackRequestTime = -1f;
 
     public bool HasAnimator => animator != null;
-    public bool IsHolding => holding;
 
     public void Bind(EnemyStats stats)
     {
@@ -202,13 +202,6 @@ public class EnemyAnimations : MonoBehaviour
         AnimatorStateInfo info = animator.GetCurrentAnimatorStateInfo(layerIndex);
         if (info.shortNameHash != idleStateHash)
             animator.CrossFadeInFixedTime(idleStateHash, crossFadeDuration, layerIndex, 0f);
-    }
-
-    public bool IsAttackStateActive()
-    {
-        if (animator == null) return false;
-        if (animator.IsInTransition(layerIndex)) return false;
-        return animator.GetCurrentAnimatorStateInfo(layerIndex).shortNameHash == attackStateHash;
     }
 
     public float AttackNormalizedTime

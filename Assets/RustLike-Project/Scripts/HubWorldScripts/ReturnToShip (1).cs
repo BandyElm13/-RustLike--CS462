@@ -1,3 +1,4 @@
+// This file was written or refactored with the assistance of AI coding tools
 using System.Collections;
 using UnityEngine;
 using UnityEngine.SceneManagement;
@@ -79,8 +80,17 @@ public class ReturnToShip : MonoBehaviour
         bool inRange = Vector3.Distance(player.position, rocket.position) <= radius;
         if (!inRange)
         {
-            if (timer > 0f) ShipCinematics.HidePrompt(this);
+            ShipCinematics.HidePrompt(this); // also hides "WAITING FOR N PLAYERS" (timer stays 0 then)
             timer = 0f;
+            return;
+        }
+
+        // Multiplayer: the ship only leaves with everyone on this planet who's still standing (credits too).
+        int waiting = TeammatesNotHere();
+        if (waiting > 0)
+        {
+            timer = 0f;
+            ShipCinematics.ShowPrompt(this, $"WAITING FOR {waiting} PLAYER{(waiting == 1 ? "" : "S")}\n<size=70%>everyone must be near the ship</size>");
             return;
         }
 
@@ -93,6 +103,20 @@ public class ReturnToShip : MonoBehaviour
     }
 
     private void OnDisable() => ShipCinematics.HidePrompt(this);
+
+    // Teammates in this scene (not downed or dead) who aren't within Radius of the rocket yet. 0 in solo.
+    private int TeammatesNotHere()
+    {
+        if (!MultiplayerSession.InGame) return 0;
+        string scene = SceneManager.GetActiveScene().name;
+        int count = 0;
+        foreach (MpPlayer p in MultiplayerSession.Players)
+        {
+            if (p.Id == MultiplayerSession.LocalId || !p.HasState || !p.Alive || p.ShipFrame || p.Scene != scene) continue;
+            if (Vector3.Distance(p.Position, rocket.position) > radius) count++;
+        }
+        return count;
+    }
 
     private IEnumerator LaunchRoutine()
     {

@@ -1,3 +1,4 @@
+// This file was written or refactored with the assistance of AI coding tools
 using System.Collections.Generic;
 using UnityEngine;
 
@@ -28,8 +29,8 @@ public class PowerupSpawner : MonoBehaviour
         new Entry { type = PowerupType.Health, rarity = PowerupRarity.Common },
         new Entry { type = PowerupType.Speed, rarity = PowerupRarity.Common },
         new Entry { type = PowerupType.JumpBoost, rarity = PowerupRarity.Common },
-        new Entry { type = PowerupType.Ammo, rarity = PowerupRarity.Uncommon },
-        new Entry { type = PowerupType.Damage, rarity = PowerupRarity.Rare },
+        new Entry { type = PowerupType.Ammo, rarity = PowerupRarity.Common },
+        new Entry { type = PowerupType.Damage, rarity = PowerupRarity.Uncommon },
         new Entry { type = PowerupType.MegaLaser, rarity = PowerupRarity.SuperRare },
     };
 
@@ -72,7 +73,7 @@ public class PowerupSpawner : MonoBehaviour
         if (planet == null) planet = GravityAttractor.Main != null ? GravityAttractor.Main : FindAnyObjectByType<GravityAttractor>();
         if (planet == null) { Debug.LogWarning("PowerupSpawner: no GravityAttractor (planet) in the scene.", this); return; }
 
-        Physics.SyncTransforms(); // PlanetColliderSetup adds colliders in Awake
+        Physics.SyncTransforms(); // make sure the planet colliders are in place before the ground rays
         MeasurePlanet();
         Spawn(maxPowerups);
     }

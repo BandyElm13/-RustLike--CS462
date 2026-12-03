@@ -1,3 +1,4 @@
+// This file was written or refactored with the assistance of AI coding tools
 public class EnergyHUD : HealthHUD
 {
     [UnityEngine.Tooltip("How many segments the bar is split into (each = Maximum / Segments energy).")]
