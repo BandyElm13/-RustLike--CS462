@@ -37,8 +37,9 @@ public class AudioManager : MonoBehaviour
     [SerializeField] private SceneMusic[] sceneMusic =
     {
         new SceneMusic { sceneName = "Main Menu", musicState = "menustart" },
+        new SceneMusic { sceneName = "Hub", musicState = "ambientstart" },
         new SceneMusic { sceneName = "Planet-1-RobotWorld", musicState = "wavestart" },
-        new SceneMusic { sceneName = "Dungeon", musicState = "ambientstart" },
+        new SceneMusic { sceneName = "Dungeon", musicState = "ambientstart" }, //update to dungon theme
         new SceneMusic { sceneName = "DeathScene", musicState = "player_death_theme" },
     };
 
