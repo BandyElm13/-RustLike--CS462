@@ -14,7 +14,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::ProceduralDungeons.RoomDefinition
   displayName: Starting Room
   roomType: 0
-  roomPrefab: {fileID: 1642137365796218278, guid: 11f9ac10c5ed7e54aafd59474a8767f6, type: 3}
+  roomPrefab: {fileID: 7919404547762364389, guid: fc615a4c25219f941b46439b9fd91d53, type: 3}
   weight: 1
   minimumDepth: 0
   maximumDepth: 999

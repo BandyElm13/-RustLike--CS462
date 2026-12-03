@@ -51,6 +51,7 @@ public class PressPlay : MonoBehaviour
         RunTimer.ResetRun();
         EnemyStats.currentScore = 0;
         ShipState.ResetRun(); // new run: ship back at its home planet with a full tank (HubScripts)
+        ProceduralDungeons.DungeonRunState.ResetRun(); //Generate a new dungeon for the new run
         SceneManager.LoadScene(sceneToLoad);
     }
 
