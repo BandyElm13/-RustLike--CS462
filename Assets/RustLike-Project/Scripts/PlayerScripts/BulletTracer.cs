@@ -8,14 +8,14 @@ using UnityEngine;
 [RequireComponent(typeof(LineRenderer))]
 public class BulletTracer : MonoBehaviour
 {
-    public float lifetime = 0.08f;
+    public float lifetime = 0.12f;
     [Tooltip("Width at the muzzle end / at the far end.")]
-    public float startWidth = 0.035f;
-    public float endWidth = 0.08f;
+    public float startWidth = 0.09f;
+    public float endWidth = 0.16f;
     public Color coreColor = new Color(1f, 0.97f, 0.85f, 1f);
     public Color tailColor = new Color(1f, 0.55f, 0.1f, 1f);
     [Tooltip("Size of the small flash at the muzzle (0 = none).")]
-    public float muzzleFlashSize = 0.25f;
+    public float muzzleFlashSize = 0.4f;
 
     private LineRenderer line;
     private float age;

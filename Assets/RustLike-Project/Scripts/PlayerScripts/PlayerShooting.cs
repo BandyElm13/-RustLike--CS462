@@ -63,6 +63,10 @@ public class PlayerShooting : MonoBehaviour
     private Vector3 handRestPosition;
     private FirstPersonHand handDriver;
     private Vector3 aimOffsetCurrent;
+    private Color? laserColorOverride;
+
+    /// <summary>Sets a custom color for the laser beam and impact sparks (null = default orange).</summary>
+    public void SetLaserColor(Color? color) => laserColorOverride = color;
 
     private void Start()
     {
@@ -161,18 +165,27 @@ public class PlayerShooting : MonoBehaviour
         }
 
         if (tracerPrefab != null)
-            Instantiate(tracerPrefab).Fire(tracerPoint ? tracerPoint.position : ray.origin, didHit ? hit.point : ray.GetPoint(shootRange));
+        {
+            BulletTracer tracer = Instantiate(tracerPrefab);
+            if (laserColorOverride.HasValue)
+            {
+                Color c = laserColorOverride.Value;
+                tracer.coreColor = Color.Lerp(c, Color.white, 0.55f);
+                tracer.tailColor = c;
+            }
+            tracer.Fire(tracerPoint ? tracerPoint.position : ray.origin, didHit ? hit.point : ray.GetPoint(shootRange));
+        }
 
         if (didHit)
         {
             EnemyStats enemy = hit.collider.GetComponentInParent<EnemyStats>();
             if (enemy != null) enemy.TakeDamage(Mathf.Max(1, Mathf.RoundToInt(damage * DamageMultiplier)));
 
-            // Small impact spark: hotter and a bit bigger on enemies, subtle on the world.
+            // Small impact spark: uses selected powerup color if active, otherwise default orange/amber.
             if (impactSparks)
             {
                 bool onEnemy = enemy != null;
-                Color c = onEnemy ? new Color(1f, 0.45f, 0.1f) : new Color(1f, 0.85f, 0.55f);
+                Color c = laserColorOverride ?? (onEnemy ? new Color(1f, 0.45f, 0.1f) : new Color(1f, 0.85f, 0.55f));
                 ShotEffects.Sparks(hit.point, hit.normal, c, onEnemy ? 9 : 5, onEnemy ? 7f : 4f, 0.05f, 0.22f);
                 ShotEffects.Flash(hit.point + hit.normal * 0.05f, c, onEnemy ? 0.45f : 0.3f, 0.06f);
             }
