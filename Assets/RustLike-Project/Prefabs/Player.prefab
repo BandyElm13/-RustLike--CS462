@@ -688,10 +688,15 @@ MonoBehaviour:
   segmentBootDelay: 0.1
   bootSound: {fileID: 0}
   bootVolume: 0.8
+  rechargeSound: {fileID: 0}
+  rechargeVolume: 0.5
   orange: {r: 1, g: 0.4745098, b: 0, a: 1}
   inactiveOrange: {r: 1, g: 0.4745098, b: 0, a: 0.5019608}
   housingColor: {r: 0.09803922, g: 0.09803922, b: 0.105882354, a: 1}
   customFont: {fileID: 0}
+  lowFraction: 0.25
+  lowColor: {r: 1, g: 0.15686275, b: 0.11764706, a: 1}
+  lowPulseSpeed: 2.5
 --- !u!114 &384203316060729293
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -1509,6 +1514,7 @@ Transform:
   - {fileID: 7999520525867003029}
   - {fileID: 7942238193011437936}
   - {fileID: 1774258209019432087}
+  - {fileID: 4503557097281517302}
   m_Father: {fileID: 0}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!33 &4788246327763746711
@@ -1690,6 +1696,7 @@ MonoBehaviour:
   playerCamera: {fileID: 39399862813292437}
   shootRange: 100
   damage: 25
+  impactSparks: 1
   tracerPrefab: {fileID: 0}
   tracerPoint: {fileID: 3798904409704698009}
   fireRate: 0.12
@@ -1761,6 +1768,58 @@ MonoBehaviour:
   enableDebugKeys: 0
   debugGrabKey: 103
   debugUseKey: 102
+--- !u!114 &6203817739505121411
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 8299686658269122747}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 4f9cb29a120b3e66c190df2ef4b9c537, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::PowerupInventory
+  grabKey: 103
+  useKey: 102
+  grabRange: 3
+  maxEquipped: 3
+  font: {fileID: 11400000, guid: 8fcd3fa95b6b7bf48a4078ae83368051, type: 2}
+  selectSound: {fileID: 8300000, guid: a639f03ed0db872408164f811c331f99, type: 3}
+  grabSound: {fileID: 8300000, guid: 2f3309dd365eb864cb6c55698878860e, type: 3}
+  useSound: {fileID: 8300000, guid: 8b6cdec771a44b640882b83d52e08de1, type: 3}
+  soundVolume: 0.7
+--- !u!114 &6203817739505121412
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 8299686658269122747}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 175700c2b94147943fc2d49c12fb9455, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::PowerupEffects
+  healthRefillSeconds: 0.6
+  ammoRefillSeconds: 0.6
+  speedMultiplier: 1.6
+  speedDistance: 150
+  jumpMultiplier: 2.5
+  jumpCount: 5
+  jumpBoostSound: {fileID: 8300000, guid: c47cc8d06357b6846a091c891c4f0980, type: 3}
+  jumpBoostVolume: 0.8
+  damageMultiplier: 2
+  damageDuration: 15
+  laserRadius: 1.5
+  laserRange: 200
+  laserWidth: 1.2
+  laserFadeSeconds: 0.5
+  laserColor: {r: 1, g: 0.8, b: 0.1, a: 1}
+  laserSound: {fileID: 8300000, guid: a7b1796b7400cea4cbcb7a665b881b26, type: 3}
+  laserVolume: 1
+  laserShakeStrength: 1
+  laserShakeSeconds: 0.45
 --- !u!1 &8454915023803994639
 GameObject:
   m_ObjectHideFlags: 0
@@ -2605,6 +2664,68 @@ Transform:
   m_CorrespondingSourceObject: {fileID: -8679921383154817045, guid: 36231f76c82679e49845c1b315816066, type: 3}
   m_PrefabInstance: {fileID: 3038263206275489642}
   m_PrefabAsset: {fileID: 0}
+--- !u!1001 &4502566288670979828
+PrefabInstance:
+  m_ObjectHideFlags: 0
+  serializedVersion: 2
+  m_Modification:
+    serializedVersion: 3
+    m_TransformParent: {fileID: 8413092851601441755}
+    m_Modifications:
+    - target: {fileID: 1000000000000001, guid: 1313cb169bf053b448dc5b113f29e63b, type: 3}
+      propertyPath: m_Name
+      value: PauseMenu
+      objectReference: {fileID: 0}
+    - target: {fileID: 1000000000000002, guid: 1313cb169bf053b448dc5b113f29e63b, type: 3}
+      propertyPath: m_LocalPosition.x
+      value: -123.552
+      objectReference: {fileID: 0}
+    - target: {fileID: 1000000000000002, guid: 1313cb169bf053b448dc5b113f29e63b, type: 3}
+      propertyPath: m_LocalPosition.y
+      value: -103.24
+      objectReference: {fileID: 0}
+    - target: {fileID: 1000000000000002, guid: 1313cb169bf053b448dc5b113f29e63b, type: 3}
+      propertyPath: m_LocalPosition.z
+      value: 83.60036
+      objectReference: {fileID: 0}
+    - target: {fileID: 1000000000000002, guid: 1313cb169bf053b448dc5b113f29e63b, type: 3}
+      propertyPath: m_LocalRotation.w
+      value: 1
+      objectReference: {fileID: 0}
+    - target: {fileID: 1000000000000002, guid: 1313cb169bf053b448dc5b113f29e63b, type: 3}
+      propertyPath: m_LocalRotation.x
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 1000000000000002, guid: 1313cb169bf053b448dc5b113f29e63b, type: 3}
+      propertyPath: m_LocalRotation.y
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 1000000000000002, guid: 1313cb169bf053b448dc5b113f29e63b, type: 3}
+      propertyPath: m_LocalRotation.z
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 1000000000000002, guid: 1313cb169bf053b448dc5b113f29e63b, type: 3}
+      propertyPath: m_LocalEulerAnglesHint.x
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 1000000000000002, guid: 1313cb169bf053b448dc5b113f29e63b, type: 3}
+      propertyPath: m_LocalEulerAnglesHint.y
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 1000000000000002, guid: 1313cb169bf053b448dc5b113f29e63b, type: 3}
+      propertyPath: m_LocalEulerAnglesHint.z
+      value: 0
+      objectReference: {fileID: 0}
+    m_RemovedComponents: []
+    m_RemovedGameObjects: []
+    m_AddedGameObjects: []
+    m_AddedComponents: []
+  m_SourcePrefab: {fileID: 100100000, guid: 1313cb169bf053b448dc5b113f29e63b, type: 3}
+--- !u!4 &4503557097281517302 stripped
+Transform:
+  m_CorrespondingSourceObject: {fileID: 1000000000000002, guid: 1313cb169bf053b448dc5b113f29e63b, type: 3}
+  m_PrefabInstance: {fileID: 4502566288670979828}
+  m_PrefabAsset: {fileID: 0}
 --- !u!1001 &5020119564979407998
 PrefabInstance:
   m_ObjectHideFlags: 0
@@ -3269,53 +3390,3 @@ RectTransform:
   m_CorrespondingSourceObject: {fileID: 5026164623711248738, guid: 3b8da8ee6894c1c4495d4537d55d87e6, type: 3}
   m_PrefabInstance: {fileID: 6728351904417263093}
   m_PrefabAsset: {fileID: 0}
---- !u!114 &6203817739505121411
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 8299686658269122747}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: 4f9cb29a120b3e66c190df2ef4b9c537, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: Assembly-CSharp::PowerupInventory
-  grabKey: 103
-  useKey: 102
-  grabRange: 3
-  maxEquipped: 3
-  font: {fileID: 11400000, guid: 8fcd3fa95b6b7bf48a4078ae83368051, type: 2}
-  selectSound: {fileID: 8300000, guid: a639f03ed0db872408164f811c331f99, type: 3}
-  grabSound: {fileID: 8300000, guid: 2f3309dd365eb864cb6c55698878860e, type: 3}
-  useSound: {fileID: 8300000, guid: 8b6cdec771a44b640882b83d52e08de1, type: 3}
-  soundVolume: 0.7
---- !u!114 &6203817739505121412
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 8299686658269122747}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: 175700c2b94147943fc2d49c12fb9455, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: Assembly-CSharp::PowerupEffects
-  healthRefillSeconds: 0.6
-  ammoRefillSeconds: 0.6
-  speedMultiplier: 1.6
-  speedDistance: 150
-  jumpMultiplier: 2.5
-  jumpCount: 5
-  jumpBoostSound: {fileID: 8300000, guid: c47cc8d06357b6846a091c891c4f0980, type: 3}
-  jumpBoostVolume: 0.8
-  damageMultiplier: 2
-  damageDuration: 15
-  laserRadius: 1.5
-  laserRange: 200
-  laserWidth: 1.2
-  laserFadeSeconds: 0.5
-  laserColor: {r: 1, g: 0.8, b: 0.1, a: 1}
-  laserSound: {fileID: 8300000, guid: a7b1796b7400cea4cbcb7a665b881b26, type: 3}
-  laserVolume: 1
