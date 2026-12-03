@@ -117,7 +117,55 @@ public class WaveManager : MonoBehaviour
             return;
         }
 
+        if (NetRemote) return; // multiplayer: waits for the host (see NetBecomeAuthority)
         StartWave();
+    }
+
+    // ------------------------------------------------------------------ multiplayer hooks
+    // Unused in solo (NetRemote stays false, the hooks stay null).
+
+    /// <summary>Multiplayer: another player runs the waves here; this one only shows their numbers.</summary>
+    public bool NetRemote { get; set; }
+    /// <summary>Multiplayer: the player to spawn the next enemy around (null = the local player).</summary>
+    public static System.Func<Transform> NetSpawnAnchor;
+    /// <summary>Multiplayer: is this spot within range of any player (so it isn't pulled back)?</summary>
+    public static System.Func<Vector3, float, bool> NetNearAnyPlayer;
+
+    [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+    private static void ResetNetHooks() { NetSpawnAnchor = null; NetNearAnyPlayer = null; }
+
+    public GameObject NetPrefab(bool gun) => gun ? gunEnemyPrefab : swordEnemyPrefab;
+    public bool NetIsWaveEnemy(EnemyStats e) => e != null && activeEnemies.Contains(e);
+
+    /// <summary>Multiplayer: show the host's wave numbers (WaveCounterHUD reads them).</summary>
+    public void NetApplyState(int wave, int remaining, bool between, float timer)
+    {
+        currentWave = wave;
+        enemiesAlive = Mathf.Max(0, remaining);
+        enemiesToSpawn = 0;
+        waitingForNextWave = between;
+        waveTimer = timer;
+        spawningEnemies = false;
+    }
+
+    /// <summary>Multiplayer: this player now runs the waves (first one here, or the old one left).</summary>
+    public void NetBecomeAuthority(System.Collections.Generic.IEnumerable<EnemyStats> waveEnemies)
+    {
+        int remaining = EnemiesRemaining;
+        NetRemote = false;
+        if (!spawnConfigValid) return;
+        if (currentWave <= 0) { StartWave(); return; }
+
+        activeEnemies.Clear();
+        if (waveEnemies != null)
+            foreach (EnemyStats e in waveEnemies)
+                if (e != null && !e.IsDead) activeEnemies.Add(e);
+        enemiesAlive = activeEnemies.Count;
+        if (waitingForNextWave) { enemiesToSpawn = 0; spawningEnemies = false; return; }
+        enemiesToSpawn = Mathf.Max(0, remaining - enemiesAlive);
+        spawningEnemies = enemiesToSpawn > 0;
+        spawnTimer = 0f;
+        if (!spawningEnemies && enemiesAlive <= 0) WaveCompleted();
     }
 
     private void OnValidate()
@@ -178,6 +226,11 @@ public class WaveManager : MonoBehaviour
     private void Update()
     {
         if (!spawnConfigValid) return;
+        if (NetRemote)
+        {
+            if (waitingForNextWave) waveTimer -= Time.deltaTime; // smooth countdown between host updates
+            return;
+        }
 
         if (relocateFarEnemies)
         {
@@ -260,7 +313,14 @@ public class WaveManager : MonoBehaviour
 
         float height = EnemyHeight(prefab);
 
-        if (!TryFindSpotNearPlayer(spawnMinDistance, spawnMaxDistance, height, requireHidden, out Vector3 position, out Quaternion rotation) &&
+        // Multiplayer: spread spawns around every player here, not just this one.
+        Transform localPlayer = player;
+        Transform anchor = NetSpawnAnchor != null ? NetSpawnAnchor() : null;
+        if (anchor != null) player = anchor;
+        bool found = TryFindSpotNearPlayer(spawnMinDistance, spawnMaxDistance, height, requireHidden, out Vector3 position, out Quaternion rotation);
+        player = localPlayer;
+
+        if (!found &&
             !TryFallbackSpawnPoint(height, requireHidden, out position, out rotation))
             return false;
 
@@ -376,6 +436,7 @@ public class WaveManager : MonoBehaviour
 
             Vector3 current = enemy.transform.position;
             if (SurfaceDistance(current, player.position) < relocateThreshold) continue;
+            if (NetNearAnyPlayer != null && NetNearAnyPlayer(current, relocateThreshold)) continue; // multiplayer: near a teammate
 
             float height = EnemyHeight(enemy.gameObject);
 

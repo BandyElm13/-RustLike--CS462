@@ -177,6 +177,7 @@ public class GameSaveSystem : MonoBehaviour
     public static bool CanSave(out string reason)
     {
         reason = null;
+        if (MultiplayerSession.IsActive) { reason = "Saving is off in multiplayer"; return false; }
         if (IsBlockedScene(SceneManager.GetActiveScene().name)) { reason = "Can't save here"; return false; }
         if (ShipCinematics.FindPlayer() == null) { reason = "No player to save"; return false; }
         PlayerStats stats = FindAnyObjectByType<PlayerStats>();
@@ -309,6 +310,7 @@ public class GameSaveSystem : MonoBehaviour
     public static bool Load(int slot, out string error)
     {
         error = null;
+        if (MultiplayerSession.IsActive) { error = "Loading is off in multiplayer"; return false; }
         RustLikeSaveData d;
         if (!TryRead(slot, out d)) { error = "Slot is empty"; return false; }
         if (!Application.CanStreamedLevelBeLoaded(d.scene))

@@ -1,0 +1,308 @@
+using System.Collections.Generic;
+using TMPro;
+using UnityEngine;
+using UnityEngine.SceneManagement;
+using UnityEngine.UI;
+
+/// <summary>
+/// Created automatically in every game scene while a multiplayer mission runs (not in solo).
+///  - Shows the other players who are in the SAME scene as you (MpRemoteAvatar).
+///  - Feeds their astronaut icons to the minimap (MinimapHUD.ExtraMarkers); downed ones blink.
+///  - Revive: stand next to a downed teammate and HOLD T (prompt + progress bar).
+///  - Pings: "NAME IS DOWN", "NAME is back up", "NAME died", joins/leaves, with their colour + icon.
+///  - Adds the team panel (MpTeamHud) and the Hub travel/land sync (MpHubSync).
+/// Removes itself (and the avatars) when the session ends, so the game simply continues solo.
+/// </summary>
+[DefaultExecutionOrder(-50)] // LateUpdate before MinimapHUD, so the map gets this frame's markers
+public class MpGameScene : MonoBehaviour
+{
+    private readonly Dictionary<int, MpRemoteAvatar> avatars = new Dictionary<int, MpRemoteAvatar>();
+    private PlanetaryInjectionTransition hub;
+    private string sceneName;
+    private Transform localPlayer;
+    private float nextFind;
+
+    // revive prompt
+    private Transform canvas;
+    private HoloPanel revivePanel;
+    private TextMeshProUGUI reviveText;
+    private Image reviveFill;
+    private float holdTime;
+    private int holdTarget = -1;
+    private float reviveCooldown;
+
+    // finder markers for downed teammates (on screen, clamped to the edges)
+    private readonly Dictionary<int, (Image icon, Image ring, TextMeshProUGUI dist)> finders = new Dictionary<int, (Image, Image, TextMeshProUGUI)>();
+
+    public IReadOnlyDictionary<int, MpRemoteAvatar> Avatars => avatars;
+    public static MpGameScene Instance { get; private set; }
+    private void Awake() { Instance = this; }
+
+    /// <summary>The local player's camera (falls back to Camera.main).</summary>
+    public static Camera ViewCamera
+    {
+        get
+        {
+            if (viewCam != null && viewCam.isActiveAndEnabled) return viewCam;
+            Transform p = ShipCinematics.FindPlayer();
+            FirstPersonController fpc = p != null ? p.GetComponent<FirstPersonController>() : null;
+            viewCam = fpc != null ? fpc.Camera : null;
+            return viewCam != null ? viewCam : Camera.main;
+        }
+    }
+    private static Camera viewCam;
+
+    private void Start()
+    {
+        sceneName = SceneManager.GetActiveScene().name;
+        hub = FindAnyObjectByType<PlanetaryInjectionTransition>();
+        gameObject.AddComponent<MpTeamHud>();
+        if (hub != null) gameObject.AddComponent<MpHubSync>();
+        MultiplayerSession.PlayerEvent += OnPlayerEvent;
+
+        canvas = HoloPanel.CreateCanvas(transform, "MP_Game_Canvas", 60);
+        revivePanel = HoloPanel.Create(canvas, "RevivePrompt", new Vector2(520f, 84f));
+        revivePanel.GetComponent<RectTransform>().anchoredPosition = new Vector2(0f, -150f);
+        reviveText = HoloPanel.NewText(revivePanel.Content, "Text", "", 28f, HoloPanel.Orange, MpUi.Font);
+        HoloPanel.Center(reviveText.rectTransform, new Vector2(0f, 12f), new Vector2(500f, 40f));
+        Image back = HoloPanel.NewImage("Bar", revivePanel.Content, new Color(1f, 0.537f, 0f, 0.25f), MpIcons.White());
+        HoloPanel.Center(back.rectTransform, new Vector2(0f, -22f), new Vector2(440f, 12f));
+        reviveFill = HoloPanel.NewImage("Fill", back.transform, HoloPanel.Bright, MpIcons.White());
+        reviveFill.rectTransform.anchorMin = new Vector2(0f, 0f);
+        reviveFill.rectTransform.anchorMax = new Vector2(0f, 1f);
+        reviveFill.rectTransform.pivot = new Vector2(0f, 0.5f);
+        reviveFill.rectTransform.anchoredPosition = Vector2.zero;
+        reviveFill.rectTransform.sizeDelta = new Vector2(0f, 0f);
+        revivePanel.gameObject.SetActive(false);
+    }
+
+    private void OnDestroy()
+    {
+        MultiplayerSession.PlayerEvent -= OnPlayerEvent;
+        if (Instance == this) Instance = null;
+        MinimapHUD.ExtraMarkers.Clear();
+        MinimapHUD.LocalMarkerColor = null;
+    }
+
+    private void Update()
+    {
+        if (!MultiplayerSession.InGame)
+        {
+            // Session over: back to normal solo play.
+            foreach (var a in avatars.Values) if (a != null) Destroy(a.gameObject);
+            avatars.Clear();
+            Destroy(gameObject);
+            return;
+        }
+
+        if (localPlayer == null && Time.unscaledTime >= nextFind)
+        {
+            nextFind = Time.unscaledTime + 0.5f;
+            localPlayer = ShipCinematics.FindPlayer();
+        }
+
+        UpdateAvatars();
+        UpdateRevive();
+    }
+
+    private void LateUpdate()
+    {
+        if (!MultiplayerSession.InGame) return;
+        // minimap: teammates in this scene, in their colours
+        MinimapHUD.ExtraMarkers.Clear();
+        MpPlayer me = MultiplayerSession.Local;
+        MinimapHUD.LocalMarkerColor = me != null ? me.Color : (Color?)null;
+        foreach (var kv in avatars)
+        {
+            MpPlayer p = MultiplayerSession.Find(kv.Key);
+            if (p == null || kv.Value == null) continue;
+            MinimapHUD.ExtraMarkers.Add(new MinimapHUD.ExtraMarker
+            {
+                position = kv.Value.Position,
+                // picture icons keep their own colours; downed ones blink red/white (+ the pulsing ring)
+                color = p.Downed && MpIcons.HasPicture(p.Slot) ? new Color(1f, 0.3f, 0.25f) : MpIcons.IconTint(p.Slot),
+                icon = MpIcons.For(p.Slot, true),
+                highlight = p.Downed,
+            });
+        }
+        UpdateFinders();
+    }
+
+    // ------------------------------------------------------------------ avatars
+
+    private void UpdateAvatars()
+    {
+        var seen = new HashSet<int>();
+        Vector3 scale = localPlayer != null ? localPlayer.lossyScale : Vector3.one;
+
+        foreach (MpPlayer p in MultiplayerSession.Players)
+        {
+            if (p.Id == MultiplayerSession.LocalId || !p.HasState || p.Dead || p.Scene != sceneName) continue;
+            if (p.ShipFrame && (hub == null || hub.Ship == null)) continue;
+
+            Vector3 pos = p.ShipFrame ? hub.Ship.TransformPoint(p.Position) : p.Position;
+            Quaternion rot = p.ShipFrame ? hub.Ship.rotation * p.Rotation : p.Rotation;
+
+            if (!avatars.TryGetValue(p.Id, out MpRemoteAvatar a) || a == null)
+            {
+                a = MpRemoteAvatar.Create(p, scale);
+                avatars[p.Id] = a;
+            }
+            a.SetTarget(pos, rot, p.Downed, p.Health, p.MaxHealth);
+            seen.Add(p.Id);
+        }
+
+        var gone = new List<int>();
+        foreach (var kv in avatars) if (!seen.Contains(kv.Key)) gone.Add(kv.Key);
+        foreach (int id in gone)
+        {
+            if (avatars[id] != null) Destroy(avatars[id].gameObject);
+            avatars.Remove(id);
+        }
+    }
+
+    // ------------------------------------------------------------------ revive (hold T)
+
+    private void UpdateRevive()
+    {
+        PlayerStats stats = localPlayer != null ? localPlayer.GetComponent<PlayerStats>() : null;
+        bool canHelp = stats != null && !stats.isDead && !PauseMenu.IsPaused && Time.unscaledTime >= reviveCooldown;
+
+        MpRemoteAvatar target = null;
+        float best = MpConfig.ReviveRange * MpConfig.ReviveRange;
+        if (canHelp)
+            foreach (var a in avatars.Values)
+            {
+                if (a == null || !a.Downed) continue;
+                float d = (a.Position - localPlayer.position).sqrMagnitude;
+                if (d <= best) { best = d; target = a; }
+            }
+
+        if (target == null)
+        {
+            holdTime = 0f;
+            holdTarget = -1;
+            if (revivePanel.gameObject.activeSelf) revivePanel.gameObject.SetActive(false);
+            return;
+        }
+
+        if (holdTarget != target.PlayerId) { holdTarget = target.PlayerId; holdTime = 0f; }
+        MpPlayer p = MultiplayerSession.Find(target.PlayerId);
+        if (!revivePanel.gameObject.activeSelf) { revivePanel.gameObject.SetActive(true); revivePanel.Glitch(); }
+
+        if (Input.GetKey(MpConfig.ReviveKey)) holdTime += Time.deltaTime;
+        else holdTime = 0f;
+
+        float k = Mathf.Clamp01(holdTime / MpConfig.ReviveHoldSeconds);
+        reviveText.text = (k > 0f ? "Reviving " : "Hold <color=#FFD180>" + MpConfig.ReviveKey + "</color> to revive ") + (p != null ? p.RichName : "teammate");
+        reviveFill.rectTransform.sizeDelta = new Vector2(440f * k, 0f);
+
+        if (k >= 1f)
+        {
+            MultiplayerSession.SendRevive(target.PlayerId);
+            MpToast.Show("You revived " + (p != null ? p.RichName : "a teammate"), HoloPanel.Bright, 3f, p?.Color);
+            holdTime = 0f;
+            reviveCooldown = Time.unscaledTime + 1.5f;
+        }
+    }
+
+    // ------------------------------------------------------------------ finder markers (downed teammates)
+
+    private void UpdateFinders()
+    {
+        Camera cam = ViewCamera;
+        var seen = new HashSet<int>();
+        if (cam != null)
+        {
+            foreach (var kv in avatars)
+            {
+                MpRemoteAvatar a = kv.Value;
+                if (a == null || !a.Downed) continue;
+                MpPlayer p = MultiplayerSession.Find(kv.Key);
+                if (p == null) continue;
+                seen.Add(kv.Key);
+
+                if (!finders.TryGetValue(kv.Key, out var f))
+                {
+                    Image ring = HoloPanel.NewImage("FinderRing", canvas, p.Color, MpIcons.Ring());
+                    HoloPanel.Center(ring.rectTransform, Vector2.zero, new Vector2(70f, 70f));
+                    Image icon = HoloPanel.NewImage("Finder", canvas, MpIcons.IconTint(p.Slot), MpIcons.For(p.Slot, true));
+                    HoloPanel.Center(icon.rectTransform, Vector2.zero, new Vector2(44f, 44f));
+                    TextMeshProUGUI dist = HoloPanel.NewText(canvas, "Dist", "", 22f, p.Color, MpUi.Font);
+                    HoloPanel.Center(dist.rectTransform, Vector2.zero, new Vector2(240f, 28f));
+                    f = (icon, ring, dist);
+                    finders[kv.Key] = f;
+                }
+
+                // screen position, clamped to the screen edge when off screen / behind you
+                Vector3 world = a.Position + a.transform.up * 0.5f;
+                Vector3 sp = cam.WorldToScreenPoint(world);
+                Vector2 screen = new Vector2(Screen.width, Screen.height);
+                Vector2 c = screen * 0.5f;
+                Vector2 v = new Vector2(sp.x, sp.y) - c;
+                if (sp.z < 0f) v = -v;
+                Vector2 lim = c - new Vector2(60f, 60f);
+                bool off = sp.z < 0f || Mathf.Abs(v.x) > lim.x || Mathf.Abs(v.y) > lim.y;
+                if (off && v.sqrMagnitude > 0.01f)
+                {
+                    float s = Mathf.Min(lim.x / Mathf.Max(0.01f, Mathf.Abs(v.x)), lim.y / Mathf.Max(0.01f, Mathf.Abs(v.y)));
+                    v *= s;
+                }
+                Canvas cv = canvas.GetComponent<Canvas>();
+                float scale = cv != null ? cv.scaleFactor : 1f;
+                Vector2 ui = v / Mathf.Max(0.01f, scale);
+
+                float t = Mathf.Repeat(Time.unscaledTime * 1.2f, 1f);
+                f.icon.rectTransform.anchoredPosition = ui;
+                f.ring.rectTransform.anchoredPosition = ui;
+                f.ring.rectTransform.localScale = Vector3.one * Mathf.Lerp(0.6f, 1.4f, t);
+                Color rc = p.Color; rc.a = 1f - t; f.ring.color = rc;
+                float meters = localPlayer != null ? Vector3.Distance(localPlayer.position, a.Position) : 0f;
+                f.dist.text = p.Name + "  " + Mathf.RoundToInt(meters) + "m";
+                f.dist.rectTransform.anchoredPosition = ui + new Vector2(0f, -40f);
+            }
+        }
+
+        var gone = new List<int>();
+        foreach (var kv in finders) if (!seen.Contains(kv.Key)) gone.Add(kv.Key);
+        foreach (int id in gone)
+        {
+            var f = finders[id];
+            if (f.icon != null) Destroy(f.icon.gameObject);
+            if (f.ring != null) Destroy(f.ring.gameObject);
+            if (f.dist != null) Destroy(f.dist.gameObject);
+            finders.Remove(id);
+        }
+    }
+
+    // ------------------------------------------------------------------ pings
+
+    private void OnPlayerEvent(MpPlayer p, string kind)
+    {
+        if (p == null || p.Id == MultiplayerSession.LocalId) return;
+        string where = p.Scene == sceneName ? "" : "  <size=75%><alpha=#AA>(" + Pretty(p.Scene) + ")</size>";
+        switch (kind)
+        {
+            case "down":
+                MpToast.Show(p.RichName + " IS DOWN - hold " + MpConfig.ReviveKey + " next to them" + where, MpUi.Red, 6f, p.Color, true);
+                break;
+            case "up":
+                MpToast.Show(p.RichName + " is back up", HoloPanel.Bright, 3f, p.Color);
+                break;
+            case "dead":
+                MpToast.Show(p.RichName + " DIED", MpUi.Red, 5f, p.Color, true);
+                break;
+            case "left":
+                MpToast.Show(p.RichName + " left the game", HoloPanel.Orange, 4f, p.Color);
+                break;
+        }
+    }
+
+    public static string Pretty(string scene)
+    {
+        if (string.IsNullOrEmpty(scene)) return "?";
+        if (scene == MpConfig.DeathScene) return "dead";
+        if (scene.StartsWith("Planet")) return "Planet";
+        return scene;
+    }
+}

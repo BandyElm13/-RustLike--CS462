@@ -120,6 +120,7 @@ public class SwordEnemyStats : EnemyStats
         hitApplied = false;
         swingStartedTime = Time.time;
         if (Procedural != null) Procedural.BeginWindup(); // crouch + rear back (EnemyProceduralAnimator)
+        NetNotifyAttack(1); // multiplayer: teammates see the swing
 
         if (enemyAnimations != null)
             enemyAnimations.PlayAttackOnceThenIdle();
@@ -150,9 +151,10 @@ public class SwordEnemyStats : EnemyStats
         {
             hitApplied = true; // one opportunity per swing
             if (Procedural != null) Procedural.PlayStrike(); // lunge on the hit frame
+            NetNotifyAttack(2);
             if (dist <= attackRange + hitRangeSlop && PlayerAlive())
             {
-                playerStats.takeDamage(ScaledDamage(exampleDamage));
+                DamagePlayer(ScaledDamage(exampleDamage)); // the local player, or (multiplayer) a teammate
                 if (SmartAI && backOffAfterHit > 0f) BackOff(backOffAfterHit);
             }
         }

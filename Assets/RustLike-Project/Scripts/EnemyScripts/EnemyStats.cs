@@ -243,15 +243,96 @@ public class EnemyStats : MonoBehaviour
     protected virtual void Update()
     {
         if (isDead) return;
+        if (NetPuppet) return; // multiplayer: a copy of the host's enemy (no AI here)
+        if (NetChooseTarget != null && Time.time >= netRetargetAt)
+        {
+            netRetargetAt = Time.time + 0.5f;
+            Transform t = NetChooseTarget(this); // multiplayer: go after the nearest / aggro'd player
+            if (t != null && t != player) SetTarget(t);
+        }
         TickCombat();
     }
+
+    // ------------------------------------------------------------------ multiplayer hooks
+    // All unused in solo (the hooks stay null, NetPuppet stays false), so solo plays exactly as before.
+
+    /// <summary>Multiplayer: this copy only mirrors the host's enemy (no AI / physics / score here).</summary>
+    public bool NetPuppet { get; set; }
+    /// <summary>Multiplayer: which player to go after (null = keep the current one).</summary>
+    public static System.Func<EnemyStats, Transform> NetChooseTarget;
+    /// <summary>Multiplayer: is a target that has no PlayerStats here (a teammate on another PC) alive?</summary>
+    public static System.Func<EnemyStats, Transform, bool> NetTargetAlive;
+    /// <summary>Multiplayer: hurt a teammate on another PC. Returns true if it was handled.</summary>
+    public static System.Func<EnemyStats, Transform, int, bool> NetDamageTarget;
+    /// <summary>Multiplayer: a mirrored enemy was hit here; send the damage to the host. True = handled.</summary>
+    public static System.Func<EnemyStats, int, bool> NetForwardDamage;
+    /// <summary>Multiplayer: this enemy attacked (0 = gun shot, 1 = sword wind-up, 2 = sword strike).</summary>
+    public static event System.Action<EnemyStats, int> NetAttack;
+    public EnemyAnimations Animations => enemyAnimations;
+    private float netRetargetAt;
+    private float netLocalHitAt = -10f;
+
+    [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+    private static void ResetNetHooks()
+    {
+        NetChooseTarget = null; NetTargetAlive = null; NetDamageTarget = null; NetForwardDamage = null; NetAttack = null;
+    }
+
+    /// <summary>Chase a different player (multiplayer: a teammate's stand-in counts too).</summary>
+    public void SetTarget(Transform target)
+    {
+        player = target;
+        playerStats = target != null ? target.GetComponentInParent<PlayerStats>() : null;
+        playerBody = target != null && playerStats != null ? target.GetComponentInParent<Rigidbody>() : null;
+        playerController = target != null ? target.GetComponentInParent<FirstPersonController>() : null;
+    }
+
+    /// <summary>Multiplayer: health / chase state from the host for a mirrored enemy.</summary>
+    public void NetSync(int health, int max, MoveState state)
+    {
+        if (isDead) return;
+        if (health < currentEnemyHealth && Time.time > netLocalHitAt + 0.3f)
+        {
+            if (hitFlash != null) hitFlash.Flash();
+            if (proceduralAnimator != null) proceduralAnimator.PlayHit();
+        }
+        maxHealth = Mathf.Max(1, max);
+        currentEnemyHealth = Mathf.Clamp(health, 0, maxHealth);
+        CurrentMoveState = state;
+    }
+
+    /// <summary>Multiplayer: the host says this enemy died. Same death as normal, without score / wave count.</summary>
+    public void NetKill()
+    {
+        if (isDead) return;
+        isDead = true;
+        currentEnemyHealth = 0;
+        movementLocked = false;
+        if (enemyAnimations != null)
+            enemyAnimations.ForceReleaseHold();
+        OnEnemyDeath();
+        DisableBodyForDeath();
+        if (proceduralAnimator != null && proceduralAnimator.HasVisual)
+            proceduralAnimator.PlayDeath(() => { if (this != null) Destroy(gameObject); });
+        else
+            Destroy(gameObject);
+    }
+
+    /// <summary>Hurt the current target (multiplayer: may be a teammate on another PC).</summary>
+    protected void DamagePlayer(int amount)
+    {
+        if (playerStats != null) playerStats.takeDamage(amount);
+        else if (NetDamageTarget != null) NetDamageTarget(this, player, amount);
+    }
+
+    protected void NetNotifyAttack(int kind) => NetAttack?.Invoke(this, kind);
 
     /// <summary>Subclass combat / sight / melee logic.</summary>
     protected virtual void TickCombat() { }
 
     protected virtual void FixedUpdate()
     {
-        if (isDead) return;
+        if (isDead || NetPuppet) return;
 
         Vector3 pos = rb.position;
         Vector3 up = gravityBody.UpDirection;
@@ -590,6 +671,15 @@ public class EnemyStats : MonoBehaviour
         if (isDead) return;
         if (amount <= 0) return;
 
+        // Multiplayer: a mirrored enemy -> show the hit here, the host applies the damage.
+        if (NetPuppet && NetForwardDamage != null && NetForwardDamage(this, amount))
+        {
+            netLocalHitAt = Time.time;
+            if (hitFlash != null) hitFlash.Flash();
+            if (proceduralAnimator != null) proceduralAnimator.PlayHit();
+            return;
+        }
+
         if (hitFlash != null) hitFlash.Flash();
         if (proceduralAnimator != null) proceduralAnimator.PlayHit();
 
@@ -621,6 +711,7 @@ public class EnemyStats : MonoBehaviour
     public void Kill()
     {
         if (isDead) return;
+        if (NetPuppet && NetForwardDamage != null && NetForwardDamage(this, 1000000)) return; // multiplayer: host kills it
         currentEnemyHealth = 0;
         EnemyDeath();
     }
@@ -685,6 +776,9 @@ public class EnemyStats : MonoBehaviour
 
     protected bool PlayerAlive()
     {
+        // Multiplayer: a teammate's stand-in has no PlayerStats here; ask the session instead.
+        if (player != null && playerStats == null && NetTargetAlive != null)
+            return NetTargetAlive(this, player) && !ShipCinematics.PlayerInvulnerable;
         return player != null && playerStats != null && !playerStats.isDead
             && !ShipCinematics.PlayerInvulnerable; // enemies stop targeting during ship cinematics (HubScripts)
     }
@@ -713,6 +807,19 @@ public class EnemyStats : MonoBehaviour
 
         Vector3 dir = to / dist;
         int m = mask.value != 0 ? mask.value : ~0;
+
+        // Multiplayer: a teammate's stand-in has no collider: visible if nothing solid is in between.
+        if (playerStats == null)
+        {
+            foreach (RaycastHit h in Physics.RaycastAll(origin, dir, Mathf.Max(0f, dist - 0.6f), m, QueryTriggerInteraction.Ignore))
+            {
+                if (h.collider == null || IsUnder(transform, h.collider.transform)) continue;
+                if (h.collider.GetComponentInParent<EnemyStats>() != null || h.collider.GetComponentInParent<PlayerStats>() != null) continue;
+                return false;
+            }
+            return true;
+        }
+
         RaycastHit[] hits = Physics.RaycastAll(origin, dir, dist + 0.05f, m, QueryTriggerInteraction.Ignore);
         if (hits == null || hits.Length == 0)
             return false;

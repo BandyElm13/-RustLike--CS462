@@ -150,7 +150,8 @@ public class GunEnemyStats : EnemyStats
         // Live LOS required at fire time (occlusion / out of range cancels the shot)
         if (!HasLineOfSight(eyeHeight, losAndHitscanMask, muzzle)) return;
         if (Procedural != null) Procedural.PlayShot(); // per-shot recoil (EnemyProceduralAnimator)
-        playerStats.takeDamage(ScaledDamage(exampleDamage));
+        NetNotifyAttack(0); // multiplayer: teammates see the shot
+        DamagePlayer(ScaledDamage(exampleDamage)); // the local player, or (multiplayer) a teammate
     }
 
     protected override void OnDrawGizmosSelected()
