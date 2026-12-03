@@ -8,7 +8,7 @@ using UnityEngine.UI;
 ///  - Near a powerup (within Grab Range): "G to Grab X". G plays Grank's grab animation, removes the
 ///    powerup from the world and puts it in the first free hotbar slot.
 ///  - The hotbar (10 slots, keys 1-0) slides up from the bottom once you hold anything.
-///  - Pressing a slot's key selects it (again to deselect). If it holds a powerup: "F to Use X". F plays Grank's insert
+///  - Pressing a slot's key selects it (again to deselect). If it holds a powerup: "F to Use X". F plays the insert
 ///    animation, empties the slot and equips it. Only Max Equipped (3) can be equipped at once;
 ///    call Unequip(type) when a powerup ends to free its spot (and its USB on the arm).
 /// G only works near a powerup and F only with a selected, filled slot. Both wait while the hands are
@@ -40,7 +40,8 @@ public class PowerupInventory : MonoBehaviour
 
     private readonly PowerupType?[] slots = new PowerupType?[SlotCount];
     private int selected = -1;
-    private readonly System.Collections.Generic.List<PowerupType> equipped = new System.Collections.Generic.List<PowerupType>();
+    private readonly System.Collections.Generic.List<PowerupType> equipped =
+        new System.Collections.Generic.List<PowerupType>();
 
     /// <summary>Powerups currently equipped (used and still active), oldest first.</summary>
     public System.Collections.Generic.IReadOnlyList<PowerupType> Equipped => equipped;
@@ -61,6 +62,7 @@ public class PowerupInventory : MonoBehaviour
 
     private FirstPersonHands hands;
     private PlayerStats stats;
+    private PlayerShooting shooting;
     private AudioSource audioSource;
 
     // UI
@@ -72,7 +74,7 @@ public class PowerupInventory : MonoBehaviour
     private readonly Image[] slotIcons = new Image[SlotCount];
     private readonly TextMeshProUGUI[] slotNames = new TextMeshProUGUI[SlotCount];
     private TextMeshProUGUI equippedText;
-    private float hotbarShown; // 0 = hidden below the screen, 1 = in place
+    private float hotbarShown;
     private string lastGrabText, lastUseText;
 
     private const float HotbarY = -470f, HotbarHiddenY = -640f;
@@ -84,6 +86,7 @@ public class PowerupInventory : MonoBehaviour
     };
 
     public PowerupType? GetSlot(int index) => slots[index];
+
     /// <summary>Font used by the powerup UI (ActivePowerupsPanel reuses it).</summary>
     public TMP_FontAsset Font => font;
     public int SelectedSlot => selected;
@@ -92,9 +95,11 @@ public class PowerupInventory : MonoBehaviour
     {
         hands = GetComponent<FirstPersonHands>();
         stats = GetComponent<PlayerStats>();
+        shooting = GetComponent<PlayerShooting>();
         audioSource = gameObject.AddComponent<AudioSource>();
         audioSource.playOnAwake = false;
         audioSource.spatialBlend = 0f;
+
         BuildUI();
         RefreshSlots();
         RefreshEquipped();
@@ -111,7 +116,8 @@ public class PowerupInventory : MonoBehaviour
             for (int i = 0; i < SlotCount; i++)
             {
                 if (!Input.GetKeyDown(SlotKeys[i])) continue;
-                selected = selected == i ? -1 : i; // same key again = deselect
+
+                selected = selected == i ? -1 : i;
                 Play(selectSound);
                 RefreshSlots();
             }
@@ -120,6 +126,7 @@ public class PowerupInventory : MonoBehaviour
         // --- grab
         Powerup nearest = blocked ? null : NearestPowerup();
         int freeSlot = FirstFreeSlot();
+
         if (nearest != null && !handsBusy && Input.GetKeyDown(grabKey) && freeSlot >= 0)
         {
             if (hands == null || hands.PlayGrab())
@@ -136,6 +143,7 @@ public class PowerupInventory : MonoBehaviour
 
         // --- use
         PowerupType? held = selected >= 0 ? slots[selected] : null;
+
         if (!blocked && held.HasValue && !handsBusy && !EquipFull && Input.GetKeyDown(useKey))
         {
             if (hands == null || hands.PlayUse())
@@ -152,75 +160,114 @@ public class PowerupInventory : MonoBehaviour
 
         // --- prompts
         string grab = null;
+
         if (nearest != null)
             grab = freeSlot >= 0
                 ? Key(grabKey) + " to Grab " + Named(nearest.Type)
                 : "Hotbar full";
+
         SetPrompt(grabPrompt, grabPanel, grabText, grab, ref lastGrabText);
 
         bool hotbarVisible = !blocked && HasAny();
         string use = null;
+
         if (hotbarVisible && held.HasValue)
             use = EquipFull
                 ? "Equipped full (" + equipped.Count + "/" + maxEquipped + ")"
                 : Key(useKey) + " to Use " + Named(held.Value);
+
         SetPrompt(usePrompt, usePanel, useText, use, ref lastUseText);
 
         // --- hotbar slide
-        hotbarShown = Mathf.MoveTowards(hotbarShown, hotbarVisible ? 1f : 0f, Time.unscaledDeltaTime * 4f);
-        float k = 1f - Mathf.Pow(1f - hotbarShown, 3f); // ease out
-        hotbar.anchoredPosition = new Vector2(0f, Mathf.Lerp(HotbarHiddenY, HotbarY, k));
+        hotbarShown = Mathf.MoveTowards(
+            hotbarShown,
+            hotbarVisible ? 1f : 0f,
+            Time.unscaledDeltaTime * 4f
+        );
+
+        float k = 1f - Mathf.Pow(1f - hotbarShown, 3f);
+        hotbar.anchoredPosition = new Vector2(
+            0f,
+            Mathf.Lerp(HotbarHiddenY, HotbarY, k)
+        );
+
         hotbar.gameObject.SetActive(hotbarShown > 0f);
     }
 
-    // ------------------------------------------------------------------ inventory
+    // ------------------------------------------------------------------
+    // Inventory
 
     private Powerup NearestPowerup()
     {
         Powerup best = null;
         float bestDist = grabRange * grabRange;
+
         foreach (Powerup p in Powerup.All)
         {
             if (p == null) continue;
+
             float d = (p.transform.position - transform.position).sqrMagnitude;
-            if (d <= bestDist) { bestDist = d; best = p; }
+
+            if (d <= bestDist)
+            {
+                bestDist = d;
+                best = p;
+            }
         }
+
         return best;
     }
 
     private int FirstFreeSlot()
     {
-        for (int i = 0; i < SlotCount; i++) if (!slots[i].HasValue) return i;
+        for (int i = 0; i < SlotCount; i++)
+            if (!slots[i].HasValue) return i;
+
         return -1;
     }
 
     private bool HasAny()
     {
-        for (int i = 0; i < SlotCount; i++) if (slots[i].HasValue) return true;
+        for (int i = 0; i < SlotCount; i++)
+            if (slots[i].HasValue) return true;
+
         return false;
     }
 
     private void Play(AudioClip clip)
     {
-        if (clip != null) audioSource.PlayOneShot(clip, soundVolume * GameAudioSettings.Sfx);
+        if (clip != null)
+            audioSource.PlayOneShot(clip, soundVolume * GameAudioSettings.Sfx);
     }
 
-    private static string Key(KeyCode key) => "<color=#FFD180>" + key + "</color>";
+    private static string Key(KeyCode key) =>
+        "<color=#FFD180>" + key + "</color>";
 
     private static string Named(PowerupType type) =>
-        "<color=#" + ColorUtility.ToHtmlStringRGB(Powerup.ColorOf(type)) + ">" + Powerup.DisplayName(type) + "</color>";
+        "<color=#" + ColorUtility.ToHtmlStringRGB(Powerup.ColorOf(type)) +
+        ">" + Powerup.DisplayName(type) + "</color>";
 
-    // ------------------------------------------------------------------ UI
+    // ------------------------------------------------------------------
+    // UI
 
-    private static void SetPrompt(GameObject prompt, HoloPanel panel, TMP_Text text, string message, ref string last)
+    private static void SetPrompt(
+        GameObject prompt,
+        HoloPanel panel,
+        TMP_Text text,
+        string message,
+        ref string last)
     {
         bool show = !string.IsNullOrEmpty(message);
-        if (prompt.activeSelf != show) prompt.SetActive(show);
+
+        if (prompt.activeSelf != show)
+            prompt.SetActive(show);
+
         if (show && message != last)
         {
             text.text = message;
             panel.Glitch();
         }
+
         last = show ? message : null;
     }
 
@@ -229,62 +276,129 @@ public class PowerupInventory : MonoBehaviour
         for (int i = 0; i < SlotCount; i++)
         {
             bool isSelected = i == selected;
+
             slotFrames[i].color = isSelected ? HoloPanel.Bright : HoloPanel.DimOrange;
             slotFrames[i].rectTransform.localScale = Vector3.one * (isSelected ? 1.08f : 1f);
 
             PowerupType? item = slots[i];
+
             slotIcons[i].enabled = item.HasValue;
             slotNames[i].text = item.HasValue ? Powerup.DisplayName(item.Value) : "";
-            if (item.HasValue) slotIcons[i].color = Powerup.ColorOf(item.Value);
+
+            if (item.HasValue)
+                slotIcons[i].color = Powerup.ColorOf(item.Value);
+        }
+
+        if (shooting != null)
+        {
+            PowerupType? selectedItem = selected >= 0 ? slots[selected] : null;
+
+            shooting.SetLaserColor(
+                selectedItem.HasValue
+                    ? Powerup.ColorOf(selectedItem.Value)
+                    : (Color?)null
+            );
         }
     }
 
     private void RefreshEquipped()
     {
         if (equippedText == null) return;
+
         equippedText.text = "EQUIPPED " + equipped.Count + "/" + maxEquipped;
         equippedText.color = EquipFull ? HoloPanel.Bright : HoloPanel.Orange;
     }
 
     private void BuildUI()
     {
-        Transform root = HoloPanel.CreateCanvas(transform, "PowerupUI_Canvas", 50); // above the HUD, below the pause menu
+        Transform root = HoloPanel.CreateCanvas(transform, "PowerupUI_Canvas", 50);
 
         // "G to Grab X": just below the crosshair
         grabPanel = HoloPanel.Create(root, "GrabPrompt", new Vector2(480f, 64f));
-        grabPanel.GetComponent<RectTransform>().anchoredPosition = new Vector2(0f, -150f);
-        grabText = HoloPanel.NewText(grabPanel.Content, "Text", "", 32f, HoloPanel.Orange, font);
+        grabPanel.GetComponent<RectTransform>().anchoredPosition =
+            new Vector2(0f, -150f);
+
+        grabText = HoloPanel.NewText(
+            grabPanel.Content, "Text", "", 32f, HoloPanel.Orange, font
+        );
+
         HoloPanel.Stretch(grabText.rectTransform, 0f);
         grabPrompt = grabPanel.gameObject;
         grabPrompt.SetActive(false);
 
         // hotbar: 10 slots along the bottom
         const float slot = 72f, gap = 10f, pad = 16f;
+
         float width = SlotCount * slot + (SlotCount - 1) * gap + pad * 2f;
-        HoloPanel bar = HoloPanel.Create(root, "Hotbar", new Vector2(width, slot + pad * 2f));
+
+        HoloPanel bar = HoloPanel.Create(
+            root, "Hotbar", new Vector2(width, slot + pad * 2f)
+        );
+
         hotbar = bar.GetComponent<RectTransform>();
         hotbar.anchoredPosition = new Vector2(0f, HotbarHiddenY);
 
         for (int i = 0; i < SlotCount; i++)
         {
             float x = -width * 0.5f + pad + slot * 0.5f + i * (slot + gap);
-            Image frame = HoloPanel.NewImage("Slot" + (i + 1), bar.Content, HoloPanel.DimOrange, HoloPanel.RoundedSprite());
-            frame.type = Image.Type.Sliced;
-            HoloPanel.Center(frame.rectTransform, new Vector2(x, 0f), new Vector2(slot, slot));
 
-            Image inner = HoloPanel.NewImage("Inner", frame.transform, new Color(0.04f, 0.03f, 0.02f, 0.85f), HoloPanel.RoundedSprite());
+            Image frame = HoloPanel.NewImage(
+                "Slot" + (i + 1), bar.Content,
+                HoloPanel.DimOrange, HoloPanel.RoundedSprite()
+            );
+
+            frame.type = Image.Type.Sliced;
+
+            HoloPanel.Center(
+                frame.rectTransform,
+                new Vector2(x, 0f),
+                new Vector2(slot, slot)
+            );
+
+            Image inner = HoloPanel.NewImage(
+                "Inner", frame.transform,
+                new Color(0.04f, 0.03f, 0.02f, 0.85f),
+                HoloPanel.RoundedSprite()
+            );
+
             inner.type = Image.Type.Sliced;
             HoloPanel.Stretch(inner.rectTransform, 3f);
 
-            Image icon = HoloPanel.NewImage("Icon", frame.transform, Color.white, HoloPanel.RoundedSprite());
+            Image icon = HoloPanel.NewImage(
+                "Icon", frame.transform, Color.white,
+                HoloPanel.RoundedSprite()
+            );
+
             icon.type = Image.Type.Sliced;
-            HoloPanel.Center(icon.rectTransform, new Vector2(0f, 6f), new Vector2(32f, 32f));
 
-            TextMeshProUGUI key = HoloPanel.NewText(frame.transform, "Key", ((i + 1) % 10).ToString(), 18f, HoloPanel.Orange, font);
-            HoloPanel.Center(key.rectTransform, new Vector2(-slot * 0.5f + 12f, slot * 0.5f - 12f), new Vector2(20f, 20f));
+            HoloPanel.Center(
+                icon.rectTransform,
+                new Vector2(0f, 6f),
+                new Vector2(32f, 32f)
+            );
 
-            TextMeshProUGUI name = HoloPanel.NewText(frame.transform, "Name", "", 13f, HoloPanel.Orange, font);
-            HoloPanel.Center(name.rectTransform, new Vector2(0f, -slot * 0.5f + 12f), new Vector2(slot, 18f));
+            TextMeshProUGUI key = HoloPanel.NewText(
+                frame.transform, "Key",
+                ((i + 1) % 10).ToString(),
+                18f, HoloPanel.Orange, font
+            );
+
+            HoloPanel.Center(
+                key.rectTransform,
+                new Vector2(-slot * 0.5f + 12f, slot * 0.5f - 12f),
+                new Vector2(20f, 20f)
+            );
+
+            TextMeshProUGUI name = HoloPanel.NewText(
+                frame.transform, "Name", "",
+                13f, HoloPanel.Orange, font
+            );
+
+            HoloPanel.Center(
+                name.rectTransform,
+                new Vector2(0f, -slot * 0.5f + 12f),
+                new Vector2(slot, 18f)
+            );
 
             slotFrames[i] = frame;
             slotIcons[i] = icon;
@@ -292,14 +406,30 @@ public class PowerupInventory : MonoBehaviour
         }
 
         // equipped counter, sitting on the hotbar's top-right edge
-        equippedText = HoloPanel.NewText(hotbar, "Equipped", "", 20f, HoloPanel.Orange, font);
+        equippedText = HoloPanel.NewText(
+            hotbar, "Equipped", "", 20f, HoloPanel.Orange, font
+        );
+
         equippedText.alignment = TextAlignmentOptions.Right;
-        HoloPanel.Center(equippedText.rectTransform, new Vector2(width * 0.5f - 100f, (slot + pad * 2f) * 0.5f + 16f), new Vector2(220f, 26f));
+
+        HoloPanel.Center(
+            equippedText.rectTransform,
+            new Vector2(width * 0.5f - 100f, (slot + pad * 2f) * 0.5f + 16f),
+            new Vector2(220f, 26f)
+        );
 
         // "F to Use X": just above the hotbar (moves with it)
-        usePanel = HoloPanel.Create(hotbar, "UsePrompt", new Vector2(420f, 56f));
-        usePanel.GetComponent<RectTransform>().anchoredPosition = new Vector2(0f, (slot + pad * 2f) * 0.5f + 44f);
-        useText = HoloPanel.NewText(usePanel.Content, "Text", "", 28f, HoloPanel.Orange, font);
+        usePanel = HoloPanel.Create(
+            hotbar, "UsePrompt", new Vector2(420f, 56f)
+        );
+
+        usePanel.GetComponent<RectTransform>().anchoredPosition =
+            new Vector2(0f, (slot + pad * 2f) * 0.5f + 44f);
+
+        useText = HoloPanel.NewText(
+            usePanel.Content, "Text", "", 28f, HoloPanel.Orange, font
+        );
+
         HoloPanel.Stretch(useText.rectTransform, 0f);
         usePrompt = usePanel.gameObject;
         usePrompt.SetActive(false);
