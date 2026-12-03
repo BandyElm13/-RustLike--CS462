@@ -160,6 +160,18 @@ public class PlayerStats : MonoBehaviour
     private void PlayerDeath()
     {
         isDead = true;
+
+        // Multiplayer only: fall over and wait for a teammate to revive you (hold T) instead of dying.
+        // Solo (or no teammate left standing): returns false and the normal death below runs.
+        if (MpDowned.TryGoDown(this, FinishDeath)) return;
+
+        FinishDeath();
+    }
+
+    // The normal death: death screen. (Multiplayer calls this too, when nobody revives you in time.)
+    private void FinishDeath()
+    {
+        isDead = true;
         Debug.Log("Player died! Loading " + gameOverScene);
 
         // Freeze the run time so the death screen shows how long this run lasted.

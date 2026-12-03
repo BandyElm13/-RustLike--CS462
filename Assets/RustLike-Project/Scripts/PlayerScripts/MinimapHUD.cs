@@ -84,12 +84,37 @@ public class MinimapHUD : MonoBehaviour
     private Image playerMarker;
     private Sprite dotSprite;
     private readonly List<Image> enemyDots = new List<Image>();
+
+    private readonly List<Image> teammateIcons = new List<Image>();
+    private readonly List<Image> teammateRings = new List<Image>();
+    private Sprite ringSprite;
     private RawImage scanlines;
     private float scanScroll;
 
     private Camera mapCamera;
     private RenderTexture mapTexture;
     private bool savedFog;
+
+    [Tooltip("Multiplayer: size of teammate icons (their astronaut in their colour).")]
+    public float teammateIconSize = 18f;
+
+        // ---- Multiplayer hook (empty in solo, so the map looks exactly as before) ----
+/// <summary>A teammate on the map. Filled every frame by Multiplayer/MpGameScene.</summary>
+public struct ExtraMarker
+{
+    public Vector3 position;
+    public Color color;
+    public Sprite icon;
+    public bool highlight;   // downed: blinks with a pulsing ring so it's easy to find
+}
+public static readonly List<ExtraMarker> ExtraMarkers = new List<ExtraMarker>();
+/// <summary>Multiplayer: your own arrow in your slot colour. null = normal HUD orange.</summary>
+public static Color? LocalMarkerColor;
+
+[RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+private static void ResetExtraMarkers() { ExtraMarkers.Clear(); LocalMarkerColor = null; }
+
+
 
     private void Start()
     {
@@ -230,9 +255,90 @@ public class MinimapHUD : MonoBehaviour
         if (!rotateWithPlayer && facing.sqrMagnitude > 0.0001f)
             angle = -Vector3.SignedAngle(mapUp, facing, up); // world clockwise -> UI counter-clockwise
         playerMarker.rectTransform.localEulerAngles = new Vector3(0f, 0f, angle);
+        playerMarker.color = LocalMarkerColor ?? orange;
 
         UpdateEnemyDots(center, up);
+        UpdateTeammates(center, up);
     }
+
+
+
+    // ---------------------------------------------------------------- teammates (multiplayer)
+
+private void UpdateTeammates(Vector3 center, Vector3 up)
+{
+    Vector2 half = mapRect.rect.size * 0.5f;
+    int used = 0;
+    float blink = 0.5f + 0.5f * Mathf.Sin(Time.unscaledTime * 8f);
+
+    for (int i = 0; i < ExtraMarkers.Count; i++)
+    {
+        ExtraMarker mk = ExtraMarkers[i];
+        Vector3 pos = mk.position;
+        bool offMap = false;
+
+        if (!flatMode && Vector3.Dot(pos - center, up) < 0f)
+        {
+            Vector3 dir = Vector3.ProjectOnPlane(pos - center, up);
+            if (dir.sqrMagnitude < 0.0001f) continue;
+            pos = center + dir.normalized * planetRadius;
+            offMap = true;
+        }
+
+        Vector3 vp = mapCamera.WorldToViewportPoint(pos);
+        Vector2 p = new Vector2((vp.x - 0.5f) * 2f * half.x, (vp.y - 0.5f) * 2f * half.y);
+        float edgeX = half.x - teammateIconSize * 0.5f, edgeY = half.y - teammateIconSize * 0.5f;
+        if (Mathf.Abs(p.x) > edgeX || Mathf.Abs(p.y) > edgeY)
+        {
+            float s = Mathf.Min(edgeX / Mathf.Max(0.001f, Mathf.Abs(p.x)), edgeY / Mathf.Max(0.001f, Mathf.Abs(p.y)));
+            p *= s;
+            offMap = true;
+        }
+
+        Image icon = GetTeammate(used, teammateIcons, "Minimap_Teammate", mk.icon != null ? mk.icon : dotSprite, teammateIconSize);
+        Image ring = GetTeammate(used, teammateRings, "Minimap_TeammateRing", ringSprite, teammateIconSize * 2f);
+        used++;
+
+        icon.sprite = mk.icon != null ? mk.icon : dotSprite;
+        icon.rectTransform.anchoredPosition = p;
+        Color c = mk.highlight ? Color.Lerp(mk.color, Color.white, blink) : mk.color;
+        c.a = offMap ? 0.6f : 1f;
+        icon.color = c;
+
+        ring.gameObject.SetActive(mk.highlight);
+        if (mk.highlight)
+        {
+            float t = Mathf.Repeat(Time.unscaledTime * 1.2f, 1f);
+            ring.rectTransform.anchoredPosition = p;
+            ring.rectTransform.localScale = Vector3.one * Mathf.Lerp(0.5f, 1.3f, t);
+            Color rc = mk.color;
+            rc.a = 1f - t;
+            ring.color = rc;
+        }
+    }
+
+    for (int i = used; i < teammateIcons.Count; i++)
+    {
+        if (teammateIcons[i].gameObject.activeSelf) teammateIcons[i].gameObject.SetActive(false);
+        if (teammateRings[i].gameObject.activeSelf) teammateRings[i].gameObject.SetActive(false);
+    }
+    playerMarker.rectTransform.SetAsLastSibling(); // your own arrow stays on top
+}
+
+private Image GetTeammate(int index, List<Image> pool, string name, Sprite sprite, float size)
+{
+    while (pool.Count <= index)
+    {
+        Image d = HealthHUD.CreateElement<Image>(mapRect, name, Vector2.zero, new Vector2(size, size));
+        Center(d.rectTransform);
+        d.sprite = sprite;
+        d.preserveAspect = true;
+        pool.Add(d);
+    }
+    Image img = pool[index];
+    if (!img.gameObject.activeSelf) img.gameObject.SetActive(true);
+    return img;
+}
 
     // ---------------------------------------------------------------- enemies
 
@@ -428,6 +534,25 @@ public class MinimapHUD : MonoBehaviour
 
     // White shape (tinted by the Image color) with a dark outline so it reads on any terrain.
     // arrow = player marker pointing up; otherwise a round dot for enemies.
+
+
+
+// Thin circle (the pulse around a downed teammate).
+private static Sprite CreateRingSprite()
+{
+    const int size = 32;
+    Texture2D tex = new Texture2D(size, size, TextureFormat.RGBA32, false) { wrapMode = TextureWrapMode.Clamp };
+    for (int y = 0; y < size; y++)
+    for (int x = 0; x < size; x++)
+    {
+        float d = Mathf.Abs(Vector2.Distance(new Vector2(x + 0.5f, y + 0.5f), new Vector2(16f, 16f)) - 13.5f) - 1.5f;
+        tex.SetPixel(x, y, new Color(1f, 1f, 1f, Mathf.Clamp01(0.5f - d)));
+    }
+    tex.Apply();
+    return Sprite.Create(tex, new Rect(0, 0, size, size), new Vector2(0.5f, 0.5f), 100f);
+}
+
+
     private static Sprite CreateMarkerSprite(bool arrow)
     {
         const int res = 32;
