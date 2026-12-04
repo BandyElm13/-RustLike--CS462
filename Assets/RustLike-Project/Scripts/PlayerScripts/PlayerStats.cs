@@ -209,7 +209,7 @@ public class PlayerStats : MonoBehaviour
         Cursor.visible = true;
 
         // The death theme is started by DeathSequence in the death scene.
-        SceneManager.LoadScene(gameOverScene);
+        LoadingScreen.Load(gameOverScene);
     }
 
     void Update()

@@ -377,7 +377,7 @@ public class MultiplayerSession : MonoBehaviour
             Debug.LogError("Multiplayer: start scene '" + scene + "' is not in Build Profiles > Scene List.");
             return;
         }
-        SceneManager.LoadScene(scene);
+        LoadingScreen.Load(scene);
     }
 
     private static void SetDungeonSeed(int seed)

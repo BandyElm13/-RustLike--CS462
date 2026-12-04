@@ -87,7 +87,7 @@ public class GameTuningWindow : EditorWindow
         new Section("Menus, Death & Music", "Music clips per scene, pause menu look, settings menu, Continue button, death screen timing.",
             new Target("AudioManager", "../Resources/Global_Audio_Manager.prefab"),
             new Target("PauseMenu", "Prefabs/PauseMenu.prefab"),
-            new Target("SettingsMenu", scene: "Main Menu"), new Target("MainMenuContinue", scene: "Main Menu"),
+            new Target("SettingsMenu", scene: "Main Menu"), new Target("MainMenuContinue", scene: "Main Menu"), new Target("LoadingScreen", scene: "Main Menu"),
             new Target("DeathSequence", scene: "DeathScene")),
     };
 

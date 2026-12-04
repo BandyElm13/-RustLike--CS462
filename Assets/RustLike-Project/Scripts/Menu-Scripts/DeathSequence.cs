@@ -173,7 +173,7 @@ public class DeathSequence : MonoBehaviour
         leaving = true;
         if (AudioManager.instance != null && !string.IsNullOrEmpty(continueMusicState))
             AudioManager.instance.TriggerMusicState(continueMusicState);
-        SceneManager.LoadScene(continueScene);
+        LoadingScreen.Load(continueScene);
     }
 
     // Fade in "You Died", then Time Alive, then Score; hold; slowly fade all out; then load the next scene.

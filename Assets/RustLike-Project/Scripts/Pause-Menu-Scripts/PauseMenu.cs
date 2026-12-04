@@ -495,7 +495,7 @@ public class PauseMenu : MonoBehaviour
         Cursor.visible = true;
         disabledBehaviours.Clear();
         canvasRoot.SetActive(false);
-        SceneManager.LoadScene(mainMenuScene);
+        LoadingScreen.Load(mainMenuScene);
     }
 
     private void QuitGame()

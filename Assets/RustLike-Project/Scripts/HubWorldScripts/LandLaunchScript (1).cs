@@ -191,7 +191,7 @@ public class LandLaunchScript : MonoBehaviour
 
         ShipState.CurrentPlanetName = planet.PlanetName;
         ShipState.ArrivedByShip = true;
-        SceneManager.LoadScene(planet.LandingSceneName);
+        LoadingScreen.Load(planet.LandingSceneName);
         // (Nothing to restore: the scene is being replaced. Kept for safety if the load fails.)
         if (cam != null) cam.Release();
         ShipCinematics.Unfreeze(frozen);

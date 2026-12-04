@@ -346,18 +346,18 @@ public class EndCreditsSequence : MonoBehaviour
         if (director != null) director.PrepareLeave();
         if (Application.CanStreamedLevelBeLoaded(menu))
         {
-            SceneManager.LoadScene(menu);
+            LoadingScreen.Load(menu);
         }
         else
         {
             Debug.LogError($"EndCredits: scene '{menu}' can't be loaded. Check 'Main Menu Scene' on EndCreditsDirector matches the scene " +
                            "name exactly and that it is in File > Build Profiles > Scene List. Loading the first scene instead.", this);
-            SceneManager.LoadScene(0);
+            LoadingScreen.Load(0);
         }
 
         // Let the menu open under the black, then reveal it.
         yield return null;
-        yield return null;
+        while (LoadingScreen.IsLoading) yield return null;
         backing.enabled = false;
         world.gameObject.SetActive(false);
         photoLayer.gameObject.SetActive(false);

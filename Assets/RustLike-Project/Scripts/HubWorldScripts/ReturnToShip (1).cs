@@ -160,7 +160,7 @@ public class ReturnToShip : MonoBehaviour
         if (!string.IsNullOrWhiteSpace(planetName)) ShipState.CurrentPlanetName = planetName.Trim();
         ShipState.ArrivingFromSurface = true;
         if (refuelOnLaunch) ShipState.FillTank(); // capped at the tank size, never more
-        SceneManager.LoadScene(hubSceneName);
+        LoadingScreen.Load(hubSceneName);
 
         // Only reached if the load failed; give control back.
         if (camHandle != null) camHandle.Release();

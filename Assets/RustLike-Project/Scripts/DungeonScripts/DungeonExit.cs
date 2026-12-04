@@ -65,7 +65,7 @@ public class DungeonExit : MonoBehaviour
 
         ShipCinematics.HidePrompt(this);
         leaving = true;
-        SceneManager.LoadScene(returnScene); // score + RunTimer are static, so they carry over
+        LoadingScreen.Load(returnScene); // score + RunTimer are static, so they carry over
     }
 
     private bool IsStandingOnExit(Vector3 position)

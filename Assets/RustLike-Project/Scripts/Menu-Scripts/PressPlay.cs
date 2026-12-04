@@ -55,7 +55,7 @@ public class PressPlay : MonoBehaviour
         ProceduralDungeons.DungeonRunState.ResetRun(); //Generate a new dungeon for the new run
         PowerupInventory.ResetRun(); // new run: empty hotbar (it carries over between scenes otherwise)
         WaveManager.ResetRun(); // new run: start again from wave 1
-        SceneManager.LoadScene(sceneToLoad);
+        LoadingScreen.Load(sceneToLoad);
     }
 
 

@@ -212,6 +212,7 @@ The wave number carries over Hub trips in the same run (static `WaveManager.RunW
 | `Prefabs/PauseMenu.prefab` → **Pause Menu** | Pause key, panel size/offset, logo, Title Ghosts, hologram flicker/scanlines/glitches, sounds |
 | *scene* `Main Menu` → **SettingsMenu** | Settings layout/colors, TV-on sound |
 | *scene* `Main Menu` → Canvas → **Main Menu Continue** | Label, click sound |
+| *scene* `Main Menu` → LoadingScreen → **Loading Screen** | Fade in/out seconds, seconds per "loading..." dot, frames to wait after a load before fading out |
 | *scene* `DeathScene` → Canvas → **Death Sequence** | Fade delays/durations, hold time, death sound, music fade |
 
 Player volume (Master / Music / SFX) is set in-game from the Settings menu and saved per machine.

@@ -20,7 +20,7 @@ public class Transition : MonoBehaviour
         {
             loading = true;
             Debug.Log("Scene Was Loaded");
-            SceneManager.LoadScene(dungeonScene);
+            LoadingScreen.Load(dungeonScene);
         }
     }
 

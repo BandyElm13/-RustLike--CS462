@@ -342,7 +342,7 @@ public class GameSaveSystem : MonoBehaviour
         pending = d;
         pendingScene = d.scene;
         Instance.enabled = true; // make sure the runner exists before the scene loads
-        SceneManager.LoadScene(d.scene);
+        LoadingScreen.Load(d.scene);
         return true;
     }
 
