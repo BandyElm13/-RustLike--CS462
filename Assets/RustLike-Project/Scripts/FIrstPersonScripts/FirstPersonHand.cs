@@ -79,6 +79,7 @@ public class FirstPersonHand : MonoBehaviour
     private Renderer[] heldUsbRenderers = new Renderer[0];
     private readonly List<Renderer[]> stackedUsbRenderers = new List<Renderer[]>();
     private int stackCount;
+    private bool skipReceiveUsb; // this insert stacks onto an existing USB: don't show a new one
 
     private string IdleState => side == Side.Right ? GunIdle : DefIdle;
     private string RunState => side == Side.Right ? GunRun : DefRun;
@@ -172,9 +173,10 @@ public class FirstPersonHand : MonoBehaviour
     }
 
     /// <summary>Left hand: receive the USB. Each OnReceiveSwap shows the next stacked USB.</summary>
-    public bool PlayReceive(float speed = 1f)
+    public bool PlayReceive(float speed = 1f, bool newUsb = true)
     {
         if (side != Side.Left || IsPlayingPowerupAction) return false;
+        skipReceiveUsb = !newUsb;
         animator.speed = speed; // back to 1 in FinishAction
         CrossFadeTo(DefReceive, crossFade);
         BeginAction(DefReceive);
@@ -217,6 +219,7 @@ public class FirstPersonHand : MonoBehaviour
     /// <summary>Def_Receive: the USB has arrived, so show the next stacked USB on the arm panel.</summary>
     public void OnReceiveSwap()
     {
+        if (skipReceiveUsb) { skipReceiveUsb = false; return; } // stacked onto a USB that is already in
         if (side != Side.Left || stackCount >= stackedUsbRenderers.Count) return;
         SetRenderers(stackedUsbRenderers[stackCount], true);
         stackCount++;

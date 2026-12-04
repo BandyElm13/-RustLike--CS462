@@ -974,7 +974,7 @@ public static class ShipCinematics
 
     // ---------------------------------------------------------------- On-screen prompt
 
-    // Drawn like the powerup "G to Grab X" prompt: an amber HoloPanel just below the crosshair.
+    // Drawn like the powerup "E to Grab X" prompt: an amber HoloPanel just below the crosshair.
     private static GameObject promptCanvas;
     private static HoloPanel promptPanel;
     private static TextMeshProUGUI promptText;
@@ -1018,7 +1018,7 @@ public static class ShipCinematics
         promptOwner = null;
     }
 
-    // "[E] Use X" -> "E to Use X" with the key highlighted, matching "G to Grab X".
+    // "[E] Use X" -> "E to Use X" with the key highlighted, matching "E to Grab X".
     private static string FormatPrompt(string text)
     {
         return System.Text.RegularExpressions.Regex.Replace(text, @"^\[([^\]]+)\]\s*", "<color=#FFD180>$1</color> to ");

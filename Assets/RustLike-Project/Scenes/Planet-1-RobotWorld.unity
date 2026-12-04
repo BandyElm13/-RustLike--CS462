@@ -1256,7 +1256,7 @@ MonoBehaviour:
     prefab: {fileID: 7300006000000000001, guid: 1d07900494a55a96b338c049ac6224bb, type: 3}
     rarity: 3
   commonWeight: 10
-  uncommonWeight: 5
+  uncommonWeight: 8
   rareWeight: 2
   superRareWeight: 1.2
   megaLaserWeightMultiplier: 3

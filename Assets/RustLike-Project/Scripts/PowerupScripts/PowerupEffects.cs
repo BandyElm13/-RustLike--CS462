@@ -140,7 +140,7 @@ public class PowerupEffects : MonoBehaviour
             same.Count++;
             same.Left += StackAmount(type);
             if (type == PowerupType.MegaLaser) SetLaserStatus(same);
-            yield break; // 'same' unequips all its stacks when it ends
+            yield break; // stacks share 'same's arm USB / equipped spot (PowerupInventory added none)
         }
 
         switch (type)
@@ -162,8 +162,7 @@ public class PowerupEffects : MonoBehaviour
     private void Done(ActiveEffect effect)
     {
         active.Remove(effect);
-        if (inventory != null)
-            for (int i = 0; i < effect.Count; i++) inventory.Unequip(effect.Type);
+        if (inventory != null) inventory.Unequip(effect.Type); // one spot + one arm USB, however many stacks
     }
 
     // How much one more of this type adds (0 = doesn't stack: Health/Ammo are instant).
@@ -297,7 +296,7 @@ public class PowerupEffects : MonoBehaviour
             EnemyStats enemy = hit.collider.GetComponentInParent<EnemyStats>();
             if (enemy == null || enemy.IsDead || !killed.Add(enemy)) continue;
             killSpots.Add(enemy.transform.position + enemy.transform.up * 1f);
-            enemy.Kill();
+            enemy.HitByMegaLaser(); // kills (the boss only loses part of its health)
         }
 
         LaserFired?.Invoke(muzzle, ray.direction); // multiplayer: teammates draw it too

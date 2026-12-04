@@ -6,7 +6,7 @@ using UnityEngine.SceneManagement;
 /// <summary>
 /// End of the dungeon (on the BossRoom prefab). Standing on the room's floor (the pink "Square")
 /// returns the player to the planet scene, but only once every enemy in the dungeon is dead;
-/// until then a hologram prompt below the crosshair (ShipCinematics.ShowPrompt, same as the Hub and
+/// a hologram prompt below the crosshair (shown anywhere in the dungeon) (ShipCinematics.ShowPrompt, same as the Hub and
 /// powerup prompts) says how many are left. Score and run time carry over (both static).
 ///
 /// Also kills any enemy that falls below the dungeon, so a lost enemy can't block the exit.
@@ -53,13 +53,12 @@ public class DungeonExit : MonoBehaviour
             player = found.transform;
         }
 
-        if (!IsStandingOnExit(player.position)) { ShipCinematics.HidePrompt(this); return; }
-
+        // The prompt shows everywhere in the dungeon, not only in the boss room.
         int alive = AliveEnemies();
-        if (alive > 0)
+        if (alive > 0 || !IsStandingOnExit(player.position))
         {
-            ShipCinematics.ShowPrompt(this, alive == 1
-                ? "Defeat the last enemy to leave"
+            ShipCinematics.ShowPrompt(this, alive == 0 ? "Dungeon clear: go to the boss room to leave"
+                : alive == 1 ? "Defeat the last enemy to leave"
                 : "Defeat all enemies to leave  <color=#FFD180>" + alive + " left</color>");
             return;
         }

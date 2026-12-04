@@ -409,12 +409,12 @@ public class PauseMenu : MonoBehaviour
 
         switch (view)
         {
-            case View.Main: SetHeader("PAUSED", "// signal hold //"); break;
-            case View.Save: SetHeader("SAVE GAME", "// choose a slot //"); RefreshSlots(); break;
-            case View.Load: SetHeader("LOAD GAME", "// choose a slot //"); RefreshSlots(); break;
-            case View.Settings: SetHeader("SETTINGS", "// audio + controls //"); break;
-            case View.Controls: SetHeader("CONTROLS", "// click an action, then press a key //"); RefreshKeyButtons(); break;
-            case View.Confirm: SetHeader("CONFIRM", "// are you sure? //"); break;
+            case View.Main: SetHeader("PAUSED", ""); break;
+            case View.Save: SetHeader("SAVE GAME", ""); RefreshSlots(); break;
+            case View.Load: SetHeader("LOAD GAME", ""); RefreshSlots(); break;
+            case View.Settings: SetHeader("SETTINGS", ""); break;
+            case View.Controls: SetHeader("CONTROLS", ""); RefreshKeyButtons(); break;
+            case View.Confirm: SetHeader("CONFIRM", ""); break;
         }
         if (EventSystem.current != null) EventSystem.current.SetSelectedGameObject(null);
         Glitch(0.12f);
@@ -542,12 +542,9 @@ public class PauseMenu : MonoBehaviour
             RustLikeSaveData d;
             bool has = GameSaveSystem.TryRead(i, out d);
             string text;
-            if (has)
-            {
-                text = "Slot " + i + "  -  " + d.location + "\n<size=55%><alpha=#BB>" + RunTimer.Format(d.runTime)
-                     + "  -  Score " + d.score + "  -  HP " + d.health + "  -  " + d.savedAt;
-            }
-            else text = "Slot " + i + "  -  Empty";
+            // "(XP2-010) - 00:04:27 - Score 1200"
+            string place = !string.IsNullOrEmpty(d?.shipPlanet) ? d.shipPlanet : d?.scene;
+            text = has ? "(" + place + ") - " + RunTimer.Format(d.runTime) + " - Score " + d.score : "Empty";
             slotButtons[i].SetLabel(text);
             slotButtons[i].button.interactable = saving || has;
             // Delete only shows when this slot actually has a save. No Inspector fields involved.
@@ -789,9 +786,7 @@ public class PauseMenu : MonoBehaviour
         BuildControlsView(content);
         BuildConfirmView(content);
 
-        // footer + toast
-        TMP_Text tag = NewText(content, "Footer", "RUSTLIKE  //  HOLO-UI", 20f, TextAlignmentOptions.Center, new Color(orange.r, orange.g, orange.b, 0.4f));
-        Center(tag.rectTransform, new Vector2(0f, -440f), new Vector2(700f, 30f));
+        // toast
         toast = NewText(content, "Toast", "", 38f, TextAlignmentOptions.Center, new Color(orange.r, orange.g, orange.b, 0f));
         Center(toast.rectTransform, new Vector2(0f, -392f), new Vector2(760f, 50f));
     }
@@ -831,7 +826,7 @@ public class PauseMenu : MonoBehaviour
         titleGhostA = NewText(parent, "TitleGhostA", "PAUSED", 84f, TextAlignmentOptions.Center, new Color(1f, 0.25f, 0.1f, 0.16f));
         titleGhostB = NewText(parent, "TitleGhostB", "PAUSED", 84f, TextAlignmentOptions.Center, new Color(1f, 0.9f, 0.55f, 0.16f));
         title = NewText(parent, "Title", "PAUSED", 84f, TextAlignmentOptions.Center, orange);
-        subtitle = NewText(parent, "Subtitle", "// signal hold //", 26f, TextAlignmentOptions.Center, dimOrange);
+        subtitle = NewText(parent, "Subtitle", "", 26f, TextAlignmentOptions.Center, dimOrange);
         Vector2 pos = new Vector2(0f, 380f), size = new Vector2(760f, 110f);
         Center(titleGhostA.rectTransform, pos, size);
         Center(titleGhostB.rectTransform, pos, size);
@@ -878,6 +873,7 @@ public class PauseMenu : MonoBehaviour
             int slot = i;
             // Slot on the left, Delete on the right. Delete is hidden later if the slot is empty.
             PauseMenuButton b = MakeButton(viewSlots, "Slot " + i, new Vector2(-80f, y), () => OnSlotClicked(slot), 40f, new Vector2(560f, 120f), false);
+            if (b.label != null) { b.label.enableAutoSizing = true; b.label.fontSizeMin = 18f; b.label.fontSizeMax = 36f; b.label.textWrappingMode = TextWrappingModes.NoWrap; }
             slotButtons[i] = b;
             list.Add(b);
             PauseMenuButton del = MakeButton(viewSlots, "Delete", new Vector2(290f, y), () => DoDelete(slot), 36f, new Vector2(180f, 80f), true);
@@ -913,13 +909,14 @@ public class PauseMenu : MonoBehaviour
         for (int i = 0; i < GameKeys.Count; i++)
         {
             GameAction action = (GameAction)i;
-            Vector2 pos = new Vector2(i < rows ? -195f : 195f, 190f - (i % rows) * 72f);
+            Vector2 pos = new Vector2(i < rows ? -195f : 195f, 215f - (i % rows) * 66f);
             PauseMenuButton b = MakeButton(viewControls, "Key_" + action, pos, () => { GameKeys.BeginCapture(action); RefreshKeyButtons(); },
                                            30f, new Vector2(370f, 64f), false);
             if (b.label != null) { b.label.enableAutoSizing = true; b.label.fontSizeMin = 18f; b.label.fontSizeMax = 30f; } // long key names shrink
             keyButtons.Add(new KeyValuePair<GameAction, PauseMenuButton>(action, b));
             list.Add(b);
         }
+        SliderRow(viewControls, "Look Sensitivity", GameKeys.Sensitivity, GameKeys.SetSensitivity, -190f, 2f);
         list.Add(MakeButton(viewControls, "Reset Keys", new Vector2(-195f, -265f), () => { GameKeys.ResetAll(); RefreshKeyButtons(); }, 36f, new Vector2(370f, 64f), true));
         list.Add(MakeButton(viewControls, "Back", new Vector2(195f, -265f), () => Show(View.Settings), 36f, new Vector2(370f, 64f), true));
         RefreshKeyButtons();
@@ -950,14 +947,17 @@ public class PauseMenu : MonoBehaviour
         list.Add(MakeButton(viewConfirm, "No", new Vector2(0f, -160f), () => Show(confirmBack)));
     }
 
-    private void SliderRow(RectTransform parent, string label, float value, System.Action<float> onChange, float y)
+    // Label (left) | slider | percent (right), side by side without overlapping. max > 1 for sensitivity (100% = normal).
+    private void SliderRow(RectTransform parent, string label, float value, System.Action<float> onChange, float y, float max = 1f)
     {
         TMP_Text name = NewText(parent, "Label_" + label, label, 34f, TextAlignmentOptions.Left, orange);
-        Place(name.rectTransform, new Vector2(-370f, y), new Vector2(300f, 50f), new Vector2(0f, 0.5f));
+        Place(name.rectTransform, new Vector2(-370f, y), new Vector2(270f, 50f), new Vector2(0f, 0.5f));
+        name.enableAutoSizing = true; name.fontSizeMin = 18f; name.fontSizeMax = 34f;
         TMP_Text percent = NewText(parent, "Percent_" + label, Mathf.RoundToInt(value * 100f) + "%", 34f, TextAlignmentOptions.Right, orange);
         Place(percent.rectTransform, new Vector2(370f, y), new Vector2(110f, 50f), new Vector2(1f, 0.5f));
 
-        Slider slider = MakeSlider(parent, new Vector2(-50f, y), new Vector2(330f, 26f));
+        Slider slider = MakeSlider(parent, new Vector2(60f, y), new Vector2(290f, 26f)); // spans -85..205
+        if (max > 1f) { slider.minValue = 0.1f; slider.maxValue = max; }
         slider.SetValueWithoutNotify(value);
         slider.onValueChanged.AddListener(v =>
         {

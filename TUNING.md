@@ -23,7 +23,7 @@ object in the scene, and use the Inspector. Paths below are under `Assets/RustLi
 
 Keyboard keys are set by the player in **Settings > Controls** (Main Menu and pause menu) and saved per machine
 (`Scripts/Menu-Scripts/GameKeys.cs`, PlayerPrefs `Key_<Action>`). Defaults: move WASD, Jump Space, Sprint Left Shift,
-Slide Left Ctrl, Grab G, Use F, Interact E (Hub screens), Revive T, Land Ship L. Fixed: mouse look/shoot/aim, Esc, hotbar 1–0.
+Slide Left Ctrl, Use F, Drop Q, Interact E (grab powerups, Hub screens), Revive T, Land Ship L. Fixed: mouse look/shoot/aim, Esc, hotbar 1–0.
 Change a default in `GameKeys.Defaults` (players who already rebound keep theirs).
 
 ## 1. Player movement
@@ -102,8 +102,10 @@ Tracer look: `Assets/Resources/Tracer.prefab` → **Bullet Tracer** (lifetime, w
 
 | Value | Default | What it does |
 |---|---|---|
-| (keys) | G / F | Grab / Use keys are rebindable in Settings > Controls (GameKeys); slots are always 1–0 |
+| (keys) | E / F | Interact (grab) / Use keys are rebindable in Settings > Controls (GameKeys); slots are always 1–0 |
 | Grab Range | 3 | How close you must be to grab |
+| Powerup Prefabs | 6 prefabs | Used for dropped powerups (Drop key, default Q) and teammates' copies in multiplayer |
+| Drop Speed / Drop Up Speed | 4 / 3 | Forward and upward speed when a powerup is dropped |
 | Max Equipped | 3 | Powerups active at once (matches the 3 arm USBs) |
 | Select / Grab / Use Sound | Nav / Select / power_up_used | |
 
@@ -126,7 +128,7 @@ Using a powerup that is already active **stacks** (x2, x3): Speed adds distance,
 | Value | Default | What it does |
 |---|---|---|
 | Powerups list → Rarity | Health/Speed/Jump/Ammo Common, Damage Uncommon, Mega Laser Super Rare (scene values) | Tier per type |
-| Common / Uncommon / Rare / Super Rare Weight | 10 / 5 / 2 / 1.2 | Chance = weight ÷ total of all entries |
+| Common / Uncommon / Rare / Super Rare Weight | 10 / 8 / 2 / 1.2 | Chance = weight ÷ total of all entries |
 | Max Powerups / Refill Below / Refill Amount | 30 / 15 / 10 | |
 | Max Slope, Clear Radius/Height, Max Above Ground | 35°, 0.8/2.5, 4 | Where spots are allowed |
 
@@ -140,7 +142,8 @@ Bubble colors are the materials in `Materials/Powerups/`.
 
 | Value | Gun | Sword | What it does |
 |---|---|---|---|
-| Max Health | 40 | 150 | Score per kill is 10 (in EnemyStats code) |
+| Max Health | 40 | 150 | |
+| Score Value / Dungeon Score Value | 10 / 20 | 20 / 0 | Points per kill (dungeon value 0 = same). Boss (`Models/Boss-Robot-Enemy.prefab`, Sword Enemy Stats): 200 points, Chase Speed 6 (x1.25), **Mega Laser Damage** 0.25 = a beam takes a quarter of its health instead of killing it |
 | Wander / Chase Speed | 4.5 / 6.5 | 2 / 3.5 | |
 | Detect / Lose Range | 100 / 101 | 100 / 101 | When they notice / give up on you |
 | Stop Distance, Turn Speed | 1.5, 360 | 1.5, 360 | |
@@ -186,8 +189,8 @@ The wave number carries over Hub trips in the same run (static `WaveManager.RunW
 | `DungeonData/DungeonSettings.asset` | Room Count (20), Room Spacing (15 × 15), Use Random Seed / Seed |
 | `DungeonData/EnemyProfiles/*.asset` | Which enemy prefabs spawn per room type, and their weights |
 | `DungeonData/RoomDefinitions/*.asset` | Room prefab, type, weight, min/max depth |
-| *scene* `Dungeon` → **Dungeon Generator** | Door handling, generate on start, player spawning, **Room Powerups** (Damage x2, Mega Laser x1), **Powerup Chance** (0.2 per room, seeded), Powerup Height (1) |
-| `Prefabs/DungeonParts/Rooms/BossRoom.prefab` → **Dungeon Exit** | Return scene, detect height, Kill Depth (15). The "N left" prompt is the shared HoloPanel prompt (ShipCinematics) |
+| *scene* `Dungeon` → **Dungeon Generator** | Door handling, generate on start, player spawning, **Room Powerups** (Damage x2, Mega Laser x1), **Powerup Chance** (0.3 per room, seeded), Powerup Height (1) |
+| `Prefabs/DungeonParts/Rooms/BossRoom.prefab` → **Dungeon Exit** | Return scene, detect height, Kill Depth (15). The "N left" / "go to the boss room" prompt (shared HoloPanel prompt, ShipCinematics) shows anywhere in the dungeon |
 | `Prefabs/DungeonTeleporter.prefab` → **Transition** | Scene it loads |
 
 ## 11. Hub and ship

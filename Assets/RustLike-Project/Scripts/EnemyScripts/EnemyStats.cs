@@ -21,6 +21,14 @@ public class EnemyStats : MonoBehaviour
     [Header("Shared health (override defaults on subclasses via Reset / inspector)")]
     [SerializeField] protected int maxHealth = 100;
 
+    [Header("Score / Boss")]
+    [Tooltip("Points for killing this enemy.")]
+    [SerializeField] private int scoreValue = 10;
+    [Tooltip("Points when killed in the dungeon (0 = same as Score Value).")]
+    [SerializeField] private int dungeonScoreValue = 0;
+    [Tooltip("Mega Laser hit: 1 = kills outright. Less (boss) = takes that fraction of max health per beam instead.")]
+    [SerializeField, Range(0.05f, 1f)] private float megaLaserDamage = 1f;
+
     // Global team score (ScoreDisplay reads this). Reset per run by PressPlay.
     public static int currentScore = 0;
 
@@ -342,8 +350,9 @@ public class EnemyStats : MonoBehaviour
 
     private void UpdateMoveState(Vector3 pos)
     {
-        if (player == null)
+        if (player == null || TargetIgnored())
         {
+            if (CurrentMoveState == MoveState.Chase) PickWanderDirection();
             CurrentMoveState = MoveState.Wander;
             return;
         }
@@ -705,6 +714,13 @@ public class EnemyStats : MonoBehaviour
         }
     }
 
+    /// <summary>Hit by the Mega Laser: kills, unless this enemy (the boss) only takes part of its health.</summary>
+    public void HitByMegaLaser()
+    {
+        if (megaLaserDamage >= 1f) Kill();
+        else TakeDamage(Mathf.CeilToInt(maxHealth * megaLaserDamage));
+    }
+
     /// <summary>Kill outright (e.g. fell off the map). Counts as a normal death.</summary>
     public void Kill()
     {
@@ -723,7 +739,8 @@ public class EnemyStats : MonoBehaviour
         if (enemyAnimations != null)
             enemyAnimations.ForceReleaseHold();
 
-        currentScore += 10;
+        bool inDungeon = dungeonScoreValue > 0 && FindAnyObjectByType<ProceduralDungeons.DungeonGenerator>() != null;
+        currentScore += inDungeon ? dungeonScoreValue : scoreValue;
         Debug.Log("Enemy Defeated! Global Score: " + currentScore);
 
         if (waveManager != null)
@@ -771,6 +788,11 @@ public class EnemyStats : MonoBehaviour
         if (player == null) return float.MaxValue;
         return Vector3.Distance(transform.position, player.position);
     }
+
+    // Multiplayer: a target in the pause menu (or a teammate who is down / gone) is ignored completely:
+    // the enemy wanders off instead of crowding them. Always false in solo.
+    private bool TargetIgnored() =>
+        playerStats != null ? PauseMenu.MpPaused : NetTargetAlive != null && !NetTargetAlive(this, player);
 
     protected bool PlayerAlive()
     {

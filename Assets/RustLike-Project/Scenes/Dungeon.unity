@@ -303,7 +303,7 @@ MonoBehaviour:
   - {fileID: 7300005000000000001, guid: 47d9e8938680d4d487858cedcc8ff23a, type: 3}
   - {fileID: 7300005000000000001, guid: 47d9e8938680d4d487858cedcc8ff23a, type: 3}
   - {fileID: 7300006000000000001, guid: 1d07900494a55a96b338c049ac6224bb, type: 3}
-  powerupChance: 0.2
+  powerupChance: 0.3
   powerupHeight: 1
 --- !u!1 &1361108145
 GameObject:

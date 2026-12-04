@@ -6,7 +6,7 @@ using UnityEngine.UI;
 
 /// <summary>
 /// Player powerup pickup + hotbar (on the Player). No powerup effects yet: listen to PowerupUsed for those.
-///  - Near a powerup (within Grab Range): "G to Grab X". G plays Grank's grab animation, removes the
+///  - Near a powerup (within Grab Range): "E to Grab X". E (Interact) plays Grank's grab animation, removes the
 ///    powerup from the world and puts it in the first free hotbar slot.
 ///  - The hotbar (10 slots, keys 1-0) slides up from the bottom once you hold anything.
 ///  - Pressing a slot's key selects it (again to deselect), or scroll the mouse wheel to step through the slots
@@ -35,6 +35,14 @@ public class PowerupInventory : MonoBehaviour
     [SerializeField] private int maxEquipped = 3;
     [Tooltip("Insert animation speed for Ammo (1 = normal), so a reload in a fight is quick.")]
     [SerializeField] private float ammoInsertSpeed = 2f;
+
+    [Header("Dropping (Drop key, default Q)")]
+    [Tooltip("One prefab per powerup type (Prefabs/Powerups). Used for dropped powerups and multiplayer copies.")]
+    [SerializeField] private GameObject[] powerupPrefabs;
+    [Tooltip("Forward speed of a dropped powerup.")]
+    [SerializeField] private float dropSpeed = 4f;
+    [Tooltip("Upward speed of a dropped powerup (the little pop before it falls).")]
+    [SerializeField] private float dropUpSpeed = 3f;
 
     [Header("Look")]
     [SerializeField] private TMP_FontAsset font;
@@ -132,8 +140,55 @@ public class PowerupInventory : MonoBehaviour
     /// <summary>Font used by the powerup UI (ActivePowerupsPanel reuses it).</summary>
     public TMP_FontAsset Font => font;
 
+    // ------------------------------------------------------------------ dropping
+
+    private static GameObject[] prefabs; // shared so MpPowerupSync can make teammates' powerups
+
+    /// <summary>The world prefab for a powerup type (null if the Player has none set).</summary>
+    public static GameObject PrefabOf(PowerupType type)
+    {
+        if (prefabs != null)
+            foreach (GameObject p in prefabs)
+                if (p != null && p.TryGetComponent(out Powerup pu) && pu.Type == type) return p;
+        return null;
+    }
+
+    /// <summary>Gives a world powerup a small collider + gravity (planet or flat) so it falls and lands upright.</summary>
+    public static Collider MakeFall(GameObject powerup, Vector3 velocity)
+    {
+        powerup.layer = 2; // Ignore Raycast: shots and ground checks pass through it
+        SphereCollider c = powerup.AddComponent<SphereCollider>();
+        c.center = new Vector3(0f, 0.3f, 0f);
+        c.radius = 0.3f;
+        GravityBody g = powerup.AddComponent<GravityBody>(); // also adds the Rigidbody
+        g.Body.interpolation = RigidbodyInterpolation.Interpolate;
+        g.Body.linearVelocity = velocity;
+        return c;
+    }
+
+    private bool Drop(PowerupType type)
+    {
+        GameObject prefab = PrefabOf(type);
+        if (prefab == null) return false;
+
+        GravityBody body = GetComponent<GravityBody>();
+        Vector3 up = body != null ? body.UpDirection : Vector3.up;
+        FirstPersonController fpc = GetComponent<FirstPersonController>();
+        Transform view = fpc != null && fpc.Camera != null ? fpc.Camera.transform : transform;
+        Vector3 forward = Vector3.ProjectOnPlane(view.forward, up).normalized;
+        if (forward.sqrMagnitude < 0.01f) forward = Vector3.ProjectOnPlane(transform.forward, up).normalized;
+
+        GameObject g = Instantiate(prefab, transform.position + up * 0.5f + forward, Quaternion.LookRotation(forward, up));
+        Vector3 velocity = forward * dropSpeed + up * dropUpSpeed;
+        Collider c = MakeFall(g, velocity);
+        foreach (Collider own in GetComponentsInChildren<Collider>()) Physics.IgnoreCollision(c, own);
+        MpPowerupSync.Spawned(g.GetComponent<Powerup>(), velocity);
+        return true;
+    }
+
     private void Start()
     {
+        if (powerupPrefabs != null && powerupPrefabs.Length > 0) prefabs = powerupPrefabs;
         hands = GetComponent<FirstPersonHands>();
         stats = GetComponent<PlayerStats>();
         shooting = GetComponent<PlayerShooting>();
@@ -182,12 +237,13 @@ public class PowerupInventory : MonoBehaviour
         Powerup nearest = blocked ? null : NearestPowerup();
         int freeSlot = FirstFreeSlot();
 
-        if (nearest != null && !handsBusy && GameKeys.Down(GameAction.Grab) && freeSlot >= 0)
+        if (nearest != null && !handsBusy && GameKeys.Down(GameAction.Interact) && freeSlot >= 0)
         {
             if (hands == null || hands.PlayGrab())
             {
                 PowerupType type = nearest.Type;
                 slots[freeSlot] = type;
+                MpPowerupSync.Taken(nearest); // gone for teammates too
                 Destroy(nearest.gameObject);
                 Play(grabSound);
                 RefreshSlots();
@@ -199,12 +255,15 @@ public class PowerupInventory : MonoBehaviour
         // --- use
         PowerupType? held = selected >= 0 ? slots[selected] : null;
 
-        if (!blocked && held.HasValue && !handsBusy && !EquipFull && GameKeys.Down(GameAction.Use))
+        // Same type already in the arm (and it lasts): stacks onto it, using no new spot or arm USB.
+        bool stacks = held.HasValue && held.Value != PowerupType.Health && held.Value != PowerupType.Ammo && equipped.Contains(held.Value);
+
+        if (!blocked && held.HasValue && !handsBusy && (!EquipFull || stacks) && GameKeys.Down(GameAction.Use))
         {
-            if (hands == null || hands.PlayUse(held.Value == PowerupType.Ammo ? ammoInsertSpeed : 1f))
+            if (hands == null || hands.PlayUse(held.Value == PowerupType.Ammo ? ammoInsertSpeed : 1f, !stacks))
             {
                 slots[selected] = null;
-                equipped.Add(held.Value);
+                if (!stacks) equipped.Add(held.Value);
                 Play(useSound);
                 RefreshSlots();
                 RefreshEquipped();
@@ -213,12 +272,21 @@ public class PowerupInventory : MonoBehaviour
             }
         }
 
+        // --- drop: the selected powerup pops out in front of the player and falls (Minecraft style)
+        if (!blocked && held.HasValue && !handsBusy && GameKeys.Down(GameAction.Drop) && Drop(held.Value))
+        {
+            slots[selected] = null;
+            Play(selectSound);
+            RefreshSlots();
+            held = null;
+        }
+
         // --- prompts
         string grab = null;
 
         if (nearest != null)
             grab = freeSlot >= 0
-                ? Key(GameAction.Grab) + " to Grab " + Named(nearest.Type)
+                ? Key(GameAction.Interact) + " to Grab " + Named(nearest.Type)
                 : "Hotbar full";
 
         SetPrompt(grabPrompt, grabPanel, grabText, grab, ref lastGrabText);
@@ -230,8 +298,8 @@ public class PowerupInventory : MonoBehaviour
         string use = null;
 
         if (hotbarVisible && held.HasValue)
-            use = EquipFull
-                ? "Equipped full (" + equipped.Count + "/" + maxEquipped + ")"
+            use = EquipFull && !stacks
+                ?"Equipped full (" + equipped.Count + "/" + maxEquipped + ")"
                 : Key(GameAction.Use) + " to Use " + Named(held.Value);
 
         SetPrompt(usePrompt, usePanel, useText, use, ref lastUseText);
@@ -371,7 +439,7 @@ public class PowerupInventory : MonoBehaviour
     {
         Transform root = HoloPanel.CreateCanvas(transform, "PowerupUI_Canvas", 50);
 
-        // "G to Grab X": just below the crosshair
+        // "E to Grab X": just below the crosshair
         grabPanel = HoloPanel.Create(root, "GrabPrompt", new Vector2(480f, 64f));
         grabPanel.GetComponent<RectTransform>().anchoredPosition =
             new Vector2(0f, -150f);

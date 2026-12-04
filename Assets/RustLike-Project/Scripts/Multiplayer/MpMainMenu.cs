@@ -1,3 +1,4 @@
+// This file was written or refactored with the assistance of AI coding tools
 using System.Collections;
 using System.Collections.Generic;
 using TMPro;
@@ -28,25 +29,23 @@ public class MpMainMenu : MonoBehaviour
     private TextMeshProUGUI hostStatus, hostSteam;
     // join
     private TMP_InputField joinName, joinAddress, joinPass;
-    private TextMeshProUGUI joinStatus, foundHeader;
+    private TextMeshProUGUI joinStatus;
     private readonly List<Button> foundButtons = new List<Button>();
     private readonly List<MpFoundGame> found = new List<MpFoundGame>();
     private MpLanDiscovery discovery;
     private float nextFoundRefresh;
     // join: Steam
-    private TextMeshProUGUI steamHeader;
     private readonly List<Button> steamButtons = new List<Button>();
     private readonly List<MpSteamGame> steamGames = new List<MpSteamGame>();
     private float nextSteamRefresh;
     // lobby
-    private TextMeshProUGUI lobbyTitle, lobbyInfo, lobbySteam, chatLog, lobbyHint;
+    private TextMeshProUGUI lobbyTitle, lobbyInfo, chatLog, lobbyHint;
     private Button inviteButton;
     private readonly List<string> chatLines = new List<string>();
     private TMP_InputField chatInput;
     private Button readyButton, launchButton;
     private readonly List<(Image frame, Image icon, TextMeshProUGUI title, TextMeshProUGUI name, TextMeshProUGUI state)> slots =
         new List<(Image, Image, TextMeshProUGUI, TextMeshProUGUI, TextMeshProUGUI)>();
-    private readonly List<(Image icon, TextMeshProUGUI text)> crewRows = new List<(Image, TextMeshProUGUI)>();
 
     private IEnumerator Start()
     {
@@ -182,26 +181,24 @@ public class MpMainMenu : MonoBehaviour
         Transform c = p.Content;
 
         MpUi.Text(c, "HOST A GAME", 46f, HoloPanel.Orange, new Vector2(0f, 250f), new Vector2(700f, 60f));
-        MpUi.Text(c, "Friends connect to you. You're Player 1.", 22f, HoloPanel.Bright, new Vector2(0f, 205f), new Vector2(700f, 30f));
 
         MpUi.Text(c, "USERNAME", 22f, HoloPanel.Orange, new Vector2(-170f, 150f), new Vector2(300f, 30f), TextAlignmentOptions.Left);
         hostName = MpUi.Input(c, "Your name", new Vector2(0f, 110f), new Vector2(640f, 54f), false, 16);
         hostName.text = DefaultName();
 
-        MpUi.Text(c, "PASSWORD  <size=70%><alpha=#99>(for IP / network joins; Steam friends don't need it)", 22f, HoloPanel.Orange,
+        MpUi.Text(c, "PASSWORD  <size=70%><alpha=#99>(optional)", 22f, HoloPanel.Orange,
             new Vector2(0f, 50f), new Vector2(640f, 30f), TextAlignmentOptions.Left);
-        hostPass = MpUi.Input(c, "Password", new Vector2(0f, 10f), new Vector2(640f, 54f), true, 24);
+        hostPass = MpUi.Input(c, "", new Vector2(0f, 10f), new Vector2(640f, 54f), true, 24);
 
-        MpUi.Text(c, "PORT  <size=70%><alpha=#99>(leave 7777 unless you know you need another)", 22f, HoloPanel.Orange,
+        MpUi.Text(c, "PORT", 22f, HoloPanel.Orange,
             new Vector2(0f, -50f), new Vector2(640f, 30f), TextAlignmentOptions.Left);
-        hostPort = MpUi.Input(c, "7777", new Vector2(-220f, -90f), new Vector2(200f, 54f), false, 5);
+        hostPort = MpUi.Input(c, "", new Vector2(-220f, -90f), new Vector2(200f, 54f), false, 5);
         hostPort.contentType = TMP_InputField.ContentType.IntegerNumber;
-        hostPort.text = MpConfig.Port.ToString();
 
         hostSteam = MpUi.Text(c, "", 20f, HoloPanel.Bright, new Vector2(0f, -140f), new Vector2(680f, 30f), TextAlignmentOptions.Center, true);
         hostStatus = MpUi.Text(c, "", 22f, MpUi.Red, new Vector2(0f, -190f), new Vector2(680f, 60f), TextAlignmentOptions.Center, true);
 
-        MpUi.Button(c, "Start Hosting", new Vector2(-150f, -270f), new Vector2(260f, 60f), DoHost);
+        MpUi.Button(c, "Start",new Vector2(-150f, -270f), new Vector2(260f, 60f), DoHost);
         MpUi.Button(c, "Back", new Vector2(150f, -270f), new Vector2(200f, 60f), () => Show(View.None));
         return v;
     }
@@ -215,38 +212,31 @@ public class MpMainMenu : MonoBehaviour
         Transform c = p.Content;
 
         MpUi.Text(c, "JOIN A GAME", 46f, HoloPanel.Orange, new Vector2(0f, 440f), new Vector2(800f, 60f));
-        MpUi.Text(c, "You connect to a friend who pressed Host.", 22f, HoloPanel.Bright, new Vector2(0f, 398f), new Vector2(800f, 30f));
+        MpUi.Text(c, "Join a friend", 22f, HoloPanel.Bright, new Vector2(0f, 398f), new Vector2(800f, 30f));
 
         MpUi.Text(c, "USERNAME", 22f, HoloPanel.Orange, new Vector2(-250f, 355f), new Vector2(300f, 30f), TextAlignmentOptions.Left);
         joinName = MpUi.Input(c, "Your name", new Vector2(0f, 315f), new Vector2(800f, 54f), false, 16);
         joinName.text = DefaultName();
 
-        // Steam: friends' open games + a pending invite (no IP or password needed)
-        steamHeader = MpUi.Text(c, "STEAM", 22f, HoloPanel.Orange, new Vector2(0f, 262f), new Vector2(800f, 30f), TextAlignmentOptions.Left);
-        for (int i = 0; i < 3; i++)
+        // One list: friends' Steam games (and invites) first, then games found on your network.
+        // Rows are placed one after another in RefreshSteamList / Update (PlaceGameRows).
+        MpUi.Text(c, "AVAILABLE GAMES (NETWORK / STEAM)", 22f, HoloPanel.Orange, new Vector2(0f, 262f), new Vector2(800f, 30f), TextAlignmentOptions.Left);
+        for (int i = 0; i < 6; i++)
         {
-            int index = i;
-            Button b = MpUi.Button(c, "-", new Vector2(0f, 214f - i * 52f), new Vector2(800f, 44f), () => PickSteam(index), 24f, false);
+            int index = i % 3;
+            bool steam = i < 3;
+            Button b = MpUi.Button(c, "-", new Vector2(0f, 214f - i * 52f), new Vector2(800f, 44f),
+                steam ? (System.Action)(() => PickSteam(index)) : () => PickFound(index), 24f, false);
             b.gameObject.SetActive(false);
-            steamButtons.Add(b);
+            (steam ? steamButtons : foundButtons).Add(b);
         }
 
-        foundHeader = MpUi.Text(c, "GAMES ON YOUR NETWORK", 22f, HoloPanel.Orange, new Vector2(0f, 52f), new Vector2(800f, 30f), TextAlignmentOptions.Left);
-        for (int i = 0; i < 3; i++)
-        {
-            int index = i;
-            Button b = MpUi.Button(c, "-", new Vector2(0f, 4f - i * 52f), new Vector2(800f, 44f), () => PickFound(index), 24f, false);
-            b.gameObject.SetActive(false);
-            foundButtons.Add(b);
-        }
-
-        MpUi.Text(c, "OR TYPE THE HOST'S IP  <size=70%><alpha=#99>(e.g. 192.168.1.20, or 192.168.1.20:7777)", 22f, HoloPanel.Orange,
-            new Vector2(0f, -160f), new Vector2(800f, 30f), TextAlignmentOptions.Left);
-        joinAddress = MpUi.Input(c, "Host IP", new Vector2(0f, -200f), new Vector2(800f, 54f), false, 64);
+        MpUi.Text(c, "HOST IP", 22f, HoloPanel.Orange, new Vector2(0f, -160f), new Vector2(800f, 30f), TextAlignmentOptions.Left);
+        joinAddress = MpUi.Input(c, "", new Vector2(0f, -200f), new Vector2(800f, 54f), false, 64);
         joinAddress.text = PlayerPrefs.GetString("mp_last_ip", "");
 
         MpUi.Text(c, "PASSWORD", 22f, HoloPanel.Orange, new Vector2(-250f, -255f), new Vector2(300f, 30f), TextAlignmentOptions.Left);
-        joinPass = MpUi.Input(c, "Password (if the host set one)", new Vector2(0f, -295f), new Vector2(800f, 54f), true, 24);
+        joinPass = MpUi.Input(c, "", new Vector2(0f, -295f), new Vector2(800f, 54f), true, 24);
 
         joinStatus = MpUi.Text(c, "", 22f, MpUi.Red, new Vector2(0f, -355f), new Vector2(820f, 50f), TextAlignmentOptions.Center, true);
 
@@ -263,44 +253,32 @@ public class MpMainMenu : MonoBehaviour
 
         lobbyTitle = MpUi.Text(v.transform, "LOBBY", 54f, HoloPanel.Orange, new Vector2(0f, 470f), new Vector2(1600f, 70f));
         lobbyInfo = MpUi.Text(v.transform, "", 24f, HoloPanel.Bright, new Vector2(0f, 420f), new Vector2(1700f, 34f));
-        lobbySteam = MpUi.Text(v.transform, "", 20f, HoloPanel.Orange, new Vector2(0f, 388f), new Vector2(1700f, 28f));
 
-        // left: crew list + Leave
-        HoloPanel left = MpUi.Panel(v.transform, "Crew", new Vector2(-640f, 20f), new Vector2(440f, 700f));
-        MpUi.Text(left.Content, "CREW", 34f, HoloPanel.Orange, new Vector2(0f, 310f), new Vector2(400f, 44f));
-        for (int i = 0; i < MpConfig.MaxPlayers; i++)
-        {
-            Image icon = MpUi.Image(left.Content, MpIcons.For(i, true), MpIcons.IconTint(i), new Vector2(-170f, 220f - i * 90f), new Vector2(56f, 56f));
-            icon.preserveAspect = true;
-            TextMeshProUGUI t = MpUi.Text(left.Content, "", 26f, HoloPanel.Bright, new Vector2(30f, 220f - i * 90f), new Vector2(330f, 70f), TextAlignmentOptions.Left, true);
-            crewRows.Add((icon, t));
-        }
-        MpUi.Button(left.Content, "Leave", new Vector2(0f, -300f), new Vector2(240f, 56f), () => { MultiplayerSession.LeaveSession(); Show(View.None); });
-
-        // middle: group chat
-        HoloPanel mid = MpUi.Panel(v.transform, "Chat", new Vector2(0f, 20f), new Vector2(680f, 700f));
-        MpUi.Text(mid.Content, "COMMS", 34f, HoloPanel.Orange, new Vector2(0f, 310f), new Vector2(600f, 44f));
-        chatLog = MpUi.Text(mid.Content, "", 22f, HoloPanel.Bright, new Vector2(0f, 20f), new Vector2(620f, 520f), TextAlignmentOptions.BottomLeft, true);
+        // left: group chat (wide)
+        HoloPanel mid = MpUi.Panel(v.transform, "Chat", new Vector2(-260f, 20f), new Vector2(1200f, 700f));
+        MpUi.Text(mid.Content, "COMMS", 34f, HoloPanel.Orange, new Vector2(0f, 310f), new Vector2(1100f, 44f));
+        chatLog = MpUi.Text(mid.Content, "", 22f, HoloPanel.Bright, new Vector2(0f, 20f), new Vector2(1140f, 520f), TextAlignmentOptions.BottomLeft, true);
         chatLog.overflowMode = TextOverflowModes.Overflow; // old lines run off the top and are clipped by the panel
-        chatInput = MpUi.Input(mid.Content, "Type a message, Enter to send", new Vector2(-75f, -300f), new Vector2(480f, 52f), false, 120);
+        chatInput = MpUi.Input(mid.Content, "Type a message", new Vector2(0f, -300f), new Vector2(1120f, 52f), false, 120);
         chatInput.onSubmit.AddListener(_ => SendChat());
-        MpUi.Button(mid.Content, "Send", new Vector2(250f, -300f), new Vector2(130f, 52f), SendChat, 26f);
 
-        // right: player slots
-        HoloPanel right = MpUi.Panel(v.transform, "Slots", new Vector2(640f, 20f), new Vector2(440f, 700f));
+        // right: the crew (4 player slots) + Leave
+        HoloPanel right = MpUi.Panel(v.transform, "Crew", new Vector2(640f, 20f), new Vector2(440f, 700f));
+        MpUi.Text(right.Content, "CREW", 34f, HoloPanel.Orange, new Vector2(0f, 310f), new Vector2(400f, 44f));
         for (int i = 0; i < MpConfig.MaxPlayers; i++)
         {
-            float y = 255f - i * 165f;
-            Image frame = MpUi.Image(right.Content, HoloPanel.RoundedSprite(), new Color(1f, 1f, 1f, 0.12f), new Vector2(0f, y), new Vector2(400f, 150f));
+            float y = 225f - i * 140f;
+            Image frame = MpUi.Image(right.Content, HoloPanel.RoundedSprite(), new Color(1f, 1f, 1f, 0.12f), new Vector2(0f, y), new Vector2(400f, 130f));
             frame.type = Image.Type.Sliced;
-            Image icon = MpUi.Image(right.Content, MpIcons.For(i, false), MpIcons.IconTint(i), new Vector2(-130f, y), new Vector2(120f, 120f));
+            Image icon = MpUi.Image(right.Content, MpIcons.For(i, false), MpIcons.IconTint(i), new Vector2(-130f, y), new Vector2(100f, 100f));
             icon.preserveAspect = true;
             TextMeshProUGUI title = MpUi.Text(right.Content, "PLAYER " + (i + 1) + "  <size=70%>" + MpConfig.SlotColorNames[i].ToUpper(), 22f,
-                MpConfig.SlotColor(i), new Vector2(60f, y + 45f), new Vector2(250f, 30f), TextAlignmentOptions.Left);
+                MpConfig.SlotColor(i), new Vector2(60f, y + 40f), new Vector2(250f, 30f), TextAlignmentOptions.Left);
             TextMeshProUGUI name = MpUi.Text(right.Content, "", 30f, HoloPanel.Bright, new Vector2(60f, y + 5f), new Vector2(250f, 40f), TextAlignmentOptions.Left);
-            TextMeshProUGUI state = MpUi.Text(right.Content, "", 22f, HoloPanel.Orange, new Vector2(60f, y - 40f), new Vector2(250f, 30f), TextAlignmentOptions.Left);
+            TextMeshProUGUI state = MpUi.Text(right.Content, "", 22f, HoloPanel.Orange, new Vector2(60f, y - 35f), new Vector2(250f, 30f), TextAlignmentOptions.Left);
             slots.Add((frame, icon, title, name, state));
         }
+        MpUi.Button(right.Content, "Leave", new Vector2(0f, -305f), new Vector2(240f, 56f), () => { MultiplayerSession.LeaveSession(); Show(View.None); });
 
         // bottom: ready + launch
         readyButton = MpUi.Button(v.transform, "Ready Up", new Vector2(-200f, -400f), new Vector2(320f, 66f), ToggleReady, 32f, false);
@@ -332,8 +310,7 @@ public class MpMainMenu : MonoBehaviour
         if (v == View.Host)
         {
             hostStatus.text = "";
-            hostSteam.text = MpSteam.Available ? "Steam is running: a friends-only Steam lobby opens too, so friends anywhere can join by invite."
-                                               : "<alpha=#99>" + MpSteam.Status;
+            hostSteam.text = MpSteam.Available ? "Steam is running" : "<alpha=#99>Steam is not running, launch Steam to create a lobby";
             if (hostName.text.Trim().Length == 0) hostName.text = DefaultName();
         }
         if (v == View.Lobby) RefreshLobby();
@@ -346,7 +323,8 @@ public class MpMainMenu : MonoBehaviour
     {
         string name = hostName.text.Trim();
         if (name.Length == 0) { hostStatus.text = "Enter a username."; return; }
-        if (!int.TryParse(hostPort.text, out int port) || port < 1024 || port > 65535) { hostStatus.text = "Port must be 1024-65535."; return; }
+        int port = MpConfig.Port; // empty = default port
+        if (hostPort.text.Trim().Length > 0 && (!int.TryParse(hostPort.text, out port) || port < 1024 || port > 65535)) { hostStatus.text = "Port must be 1024-65535."; return; }
         PlayerPrefs.SetString("mp_name", name);
         chatLines.Clear();
         if (MultiplayerSession.Host(name, hostPass.text, port, out string error)) Show(View.Lobby);
@@ -472,13 +450,13 @@ public class MpMainMenu : MonoBehaviour
         {
             nextFoundRefresh = Time.unscaledTime + 0.5f;
             discovery.Poll(found);
-            foundHeader.text = found.Count > 0 ? "GAMES ON YOUR NETWORK  <size=70%><alpha=#99>(click one)" :
-                "GAMES ON YOUR NETWORK  <size=70%><alpha=#99>(searching... none yet: type the IP below)";
+            int row = Mathf.Min(steamGames.Count, steamButtons.Count); // network games go under the Steam ones
             for (int i = 0; i < foundButtons.Count; i++)
             {
                 bool show = i < found.Count;
                 if (foundButtons[i].gameObject.activeSelf != show) foundButtons[i].gameObject.SetActive(show);
                 if (!show) continue;
+                ((RectTransform)foundButtons[i].transform).anchoredPosition = new Vector2(0f, 214f - (row + i) * 52f);
                 MpFoundGame g = found[i];
                 MpUi.SetLabel(foundButtons[i], g.HostName + "'s game   " + g.Players + "/" + MpConfig.MaxPlayers +
                     (g.HasPassword ? "   [password]" : "") + (g.InLobby ? "" : "   (in mission)") + "   <size=70%><alpha=#99>" + g.Address);
@@ -507,12 +485,10 @@ public class MpMainMenu : MonoBehaviour
             launchButton.interactable = MultiplayerSession.CanLaunch;
             bool canInvite = MpSteam.HasLobby && MultiplayerSession.Phase == MpPhase.Lobby;
             if (inviteButton.gameObject.activeSelf != canInvite) inviteButton.gameObject.SetActive(canInvite);
-            lobbySteam.text = MultiplayerSession.IsHost ? MpSteam.LobbyNote : (MpSteam.HasLobby ? "Connected through Steam." : "");
-
             int ready = 0, total = MultiplayerSession.Players.Count;
             foreach (MpPlayer p in MultiplayerSession.Players) if (p.Ready) ready++;
             lobbyHint.text = host
-                ? (MultiplayerSession.CanLaunch ? "Everyone is ready: press LAUNCH MISSION." : "Waiting for the crew to ready up (" + ready + "/" + total + " ready).")
+                ? (MultiplayerSession.CanLaunch ? "Everyone is ready: press LAUNCH MISSION." : "(" + ready + "/" + total + " ready)")
                 : (me != null && me.Ready ? "Waiting for the host to launch (" + ready + "/" + total + " ready)." : "Press READY UP when you're set.");
 
             if (Input.GetKeyDown(KeyCode.Return) && chatInput != null && !chatInput.isFocused) chatInput.ActivateInputField();
@@ -531,10 +507,7 @@ public class MpMainMenu : MonoBehaviour
             if (MpSteam.PendingInvite != null) steamGames.Add(MpSteam.PendingInvite);
             foreach (MpSteamGame g in MpSteam.FriendGames)
                 if (steamGames.Count < steamButtons.Count && (MpSteam.PendingInvite == null || g.Lobby != MpSteam.PendingInvite.Lobby)) steamGames.Add(g);
-            steamHeader.text = steamGames.Count > 0 ? "FRIENDS' GAMES ON STEAM  <size=70%><alpha=#99>(click one: no IP or password needed)"
-                : "FRIENDS' GAMES ON STEAM  <size=70%><alpha=#99>(none open yet: your friend presses Host, or sends you a Steam invite)";
         }
-        else steamHeader.text = "STEAM  <size=70%><alpha=#99>" + MpSteam.Status;
 
         for (int i = 0; i < steamButtons.Count; i++)
         {
@@ -562,12 +535,11 @@ public class MpMainMenu : MonoBehaviour
         if (MultiplayerSession.IsHost)
         {
             List<string> ips = MpLanDiscovery.LocalAddresses();
-            lobbyInfo.text = "Friends on your network: Join (your game is listed) or type  <color=#FFFFFF>" +
-                (ips.Count > 0 ? string.Join("  /  ", ips) : "your IP") + "</color>" +
-                (MultiplayerSession.HostPort != 7777 ? "  port " + MultiplayerSession.HostPort : "") +
-                "   Password: " + (MultiplayerSession.HostHasPassword ? "set" : "none");
+            // the IP stays visible so network friends know what to type
+            lobbyInfo.text = "Steam Friends can join you or type in an IP" + (ips.Count > 0 ? "  <color=#FFFFFF>" + string.Join("  /  ", ips) + "</color>" : "") +
+                (MultiplayerSession.HostPort != MpConfig.Port ? "<color=#FFFFFF>:" + MultiplayerSession.HostPort + "</color>" : "");
         }
-        else lobbyInfo.text = "Connected. Ready up and chat while the crew gathers.";
+        else lobbyInfo.text = "";
 
         for (int i = 0; i < MpConfig.MaxPlayers; i++)
         {
@@ -579,10 +551,6 @@ public class MpMainMenu : MonoBehaviour
             s.state.text = p == null ? "" : (p.IsHost ? "HOST  " : "") + (p.Ready ? "<color=#7CFF6B>READY</color>" : "NOT READY");
             s.icon.color = p != null ? MpIcons.IconTint(i) : new Color(1f, 1f, 1f, 0.15f);
             s.frame.color = p != null ? new Color(MpConfig.SlotColor(i).r, MpConfig.SlotColor(i).g, MpConfig.SlotColor(i).b, me ? 0.28f : 0.14f) : new Color(1f, 1f, 1f, 0.06f);
-
-            var row = crewRows[i];
-            row.icon.color = p != null ? MpIcons.IconTint(i) : new Color(1f, 1f, 1f, 0.15f);
-            row.text.text = (i + 1) + ".  " + (p != null ? p.RichName + (p.IsHost ? " <size=70%>HOST" : "") : "<alpha=#55>empty");
         }
     }
 }

@@ -24,7 +24,7 @@ public class EndCreditsSequence : MonoBehaviour
     // ------------------------------------------------------------------ the credits (exact text)
 
     private const string GameTitle = "RUSTLIKE";
-    private static readonly string[] Devs = { "Tyler Harvey", "Scott Hendren", "Caleb Gillis", "Gideon Rank", "Leif Rush" };
+    private static readonly string[] Devs = { "Caleb Gillis", "Tyler Harvey", "Scott Hendren", "Gideon Rank", "Leif Rush" };
     private static readonly string[] RoleTitles = { "Team Lead", "Programming", "Modeling", "Design (UI / Systems)", "Art / Music" };
     private static readonly string[] RoleNames = { "Scott", "Caleb, Leif, Tyler, Scott", "Gideon, Leif, Tyler", "Leif, Gideon", "Caleb, Leif, Tyler" };
 

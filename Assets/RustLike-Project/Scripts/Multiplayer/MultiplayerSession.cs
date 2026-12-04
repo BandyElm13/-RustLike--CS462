@@ -183,6 +183,7 @@ public class MultiplayerSession : MonoBehaviour
         {
             GameObject go = new GameObject("Multiplayer (this scene)");
             go.AddComponent<MpGameScene>();
+            go.AddComponent<MpPowerupSync>(); // same powerups for everyone in the scene
             MpEnemySync.AttachIfShared(go); // before WaveManager.Start, so only one player runs the waves
         }
     }

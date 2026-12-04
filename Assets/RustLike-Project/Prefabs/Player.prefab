@@ -1784,6 +1784,13 @@ MonoBehaviour:
   useKey: 102
   grabRange: 3
   maxEquipped: 3
+  powerupPrefabs:
+  - {fileID: 7300001000000000001, guid: f6e5555ca254619a612687da663252b0, type: 3}
+  - {fileID: 7300002000000000001, guid: 3b9ffb1293d5e04c26ea5c4b547ac217, type: 3}
+  - {fileID: 7300003000000000001, guid: a464dacf356070f1689b01e8a7ec5c63, type: 3}
+  - {fileID: 7300004000000000001, guid: bfcd490dae9333d02a7f2225f14cc96b, type: 3}
+  - {fileID: 7300005000000000001, guid: 47d9e8938680d4d487858cedcc8ff23a, type: 3}
+  - {fileID: 7300006000000000001, guid: 1d07900494a55a96b338c049ac6224bb, type: 3}
   font: {fileID: 11400000, guid: 8fcd3fa95b6b7bf48a4078ae83368051, type: 2}
   selectSound: {fileID: 8300000, guid: a639f03ed0db872408164f811c331f99, type: 3}
   grabSound: {fileID: 8300000, guid: 2f3309dd365eb864cb6c55698878860e, type: 3}

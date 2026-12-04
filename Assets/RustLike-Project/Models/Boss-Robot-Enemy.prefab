@@ -110,12 +110,15 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::SwordEnemyStats
   maxHealth: 2500
+  scoreValue: 200
+  dungeonScoreValue: 0
+  megaLaserDamage: 0.25
   player: {fileID: 0}
   detectRange: 100
   loseRange: 101
   stopDistance: 1.5
   wanderSpeed: 2
-  chaseSpeed: 3.5
+  chaseSpeed: 6
   turnSpeed: 360
   groundStick: 2
   groundCheckDistance: 1.1

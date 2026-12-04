@@ -184,7 +184,7 @@ public class FirstPersonController : MonoBehaviour
             cameraDrop = drop;
         }
 
-        float sensitivity = lookSensitivity * (IsAiming ? aimSensitivityMultiplier : 1f);
+        float sensitivity = lookSensitivity * GameKeys.Sensitivity * (IsAiming ? aimSensitivityMultiplier : 1f);
         float mouseX = Input.GetAxis("Mouse X") * sensitivity;
         float mouseY = Input.GetAxis("Mouse Y") * sensitivity;
 

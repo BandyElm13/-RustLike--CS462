@@ -110,6 +110,8 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::SwordEnemyStats
   maxHealth: 150
+  scoreValue: 20
+  dungeonScoreValue: 0
   player: {fileID: 0}
   detectRange: 100
   loseRange: 101

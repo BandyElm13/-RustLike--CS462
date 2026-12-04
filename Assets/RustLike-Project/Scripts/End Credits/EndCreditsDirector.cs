@@ -1,3 +1,4 @@
+// This file was written or refactored with the assistance of AI coding tools
 using System.Collections;
 using System.Collections.Generic;
 using System.Reflection;
@@ -456,7 +457,7 @@ public class EndCreditsDirector : MonoBehaviour
             RectTransform r = bannerPanel.GetComponent<RectTransform>();
             r.anchorMin = r.anchorMax = new Vector2(0.5f, 1f);
             r.pivot = new Vector2(0.5f, 1f);
-            r.anchoredPosition = new Vector2(0f, -18f);
+            r.anchoredPosition = new Vector2(0f, -120f); // below the run timer (top center)
             bannerPanel.edgeGlow = 0.45f;
 
             bannerTitle = HoloPanel.NewText(bannerPanel.Content, "Title", "", 40f, HoloPanel.Orange, Font);

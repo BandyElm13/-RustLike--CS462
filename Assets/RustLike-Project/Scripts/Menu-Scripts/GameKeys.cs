@@ -3,7 +3,7 @@ using System;
 using UnityEngine;
 
 /// <summary>Keyboard actions the player can rebind (Settings → Controls). Mouse buttons, Esc and 1-0 stay fixed.</summary>
-public enum GameAction { Forward, Back, Left, Right, Jump, Sprint, Slide, Grab, Use, Interact, Revive, Land }
+public enum GameAction { Forward, Back, Left, Right, Jump, Sprint, Slide, Use, Drop, Interact, Revive, Land }
 
 /// <summary>
 /// Rebindable keys, saved per machine in PlayerPrefs (like GameAudioSettings).
@@ -17,12 +17,12 @@ public static class GameKeys
     {
         KeyCode.W, KeyCode.S, KeyCode.A, KeyCode.D,        // Forward, Back, Left, Right
         KeyCode.Space, KeyCode.LeftShift, KeyCode.LeftControl,
-        KeyCode.G, KeyCode.F, KeyCode.E, KeyCode.T,         // Grab, Use, Interact (Hub screens), Revive
+        KeyCode.F, KeyCode.Q, KeyCode.E, KeyCode.T,         // Use, Drop, Interact (grab powerups, Hub screens), Revive
         KeyCode.L                                           // Land (Hub ship console)
     };
 
     private static readonly string[] Names =
-        { "Move Forward", "Move Back", "Move Left", "Move Right", "Jump", "Sprint", "Slide", "Grab Powerup", "Use Powerup", "Interact", "Revive Teammate", "Land Ship" };
+        { "Move Forward", "Move Back", "Move Left", "Move Right", "Jump", "Sprint", "Slide", "Use Powerup", "Drop Powerup", "Interact / Grab", "Revive Teammate", "Land Ship" };
 
     private static KeyCode[] keys;
 
@@ -64,6 +64,19 @@ public static class GameKeys
     {
         Load();
         for (int i = 0; i < keys.Length; i++) { keys[i] = Defaults[i]; Save(i); }
+    }
+
+    // ------------------------------------------------------------------ look sensitivity
+
+    /// <summary>Mouse look multiplier (1 = normal, 0.1-2), set in Settings → Controls. FirstPersonController uses it.</summary>
+    public static float Sensitivity => sensitivity > 0f ? sensitivity : (sensitivity = PlayerPrefs.GetFloat("look_sensitivity", 1f));
+    private static float sensitivity;
+
+    public static void SetSensitivity(float value)
+    {
+        sensitivity = Mathf.Clamp(value, 0.1f, 2f);
+        PlayerPrefs.SetFloat("look_sensitivity", sensitivity);
+        PlayerPrefs.Save();
     }
 
     // ------------------------------------------------------------------ rebinding
@@ -116,5 +129,5 @@ public static class GameKeys
     }
 
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
-    private static void ResetStatics() { keys = null; Capturing = null; }
+    private static void ResetStatics() { keys = null; Capturing = null; sensitivity = 0f; }
 }

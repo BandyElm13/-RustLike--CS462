@@ -36,7 +36,7 @@ public class PowerupSpawner : MonoBehaviour
 
     [Header("Rarity weights (higher = more often)")]
     [SerializeField] private float commonWeight = 10f;
-    [SerializeField] private float uncommonWeight = 5f;
+    [SerializeField] private float uncommonWeight = 8f;
     [SerializeField] private float rareWeight = 2f;
     [SerializeField] private float superRareWeight = 1.2f;
     [Tooltip("Extra multiplier on the Mega Laser's weight only (1 = no buff). 3 takes it from about 3% of spawns to about 9%.")]
@@ -63,7 +63,6 @@ public class PowerupSpawner : MonoBehaviour
     [Tooltip("Candidate spots tested per powerup placed (more = more even, slower).")]
     [SerializeField] private int candidatesPerPowerup = 6;
 
-    private readonly List<GameObject> spawned = new List<GameObject>();
     private float probeRadius;     // start rays this far from the center (outside everything)
     private float groundRadius;    // typical distance from the center to walkable ground
     private float nextCheck;
@@ -75,7 +74,7 @@ public class PowerupSpawner : MonoBehaviour
 
         Physics.SyncTransforms(); // make sure the planet colliders are in place before the ground rays
         MeasurePlanet();
-        Spawn(maxPowerups);
+        if (MpPowerupSync.MaySpawn) Spawn(maxPowerups); // multiplayer: only one player spawns, the rest get copies
     }
 
     private void Update()
@@ -83,9 +82,10 @@ public class PowerupSpawner : MonoBehaviour
         if (planet == null || Time.time < nextCheck) return;
         nextCheck = Time.time + checkInterval;
 
-        spawned.RemoveAll(p => p == null); // grabbed ones are destroyed
-        if (spawned.Count < refillBelow)
-            Spawn(Mathf.Min(refillAmount, maxPowerups - spawned.Count));
+        if (!MpPowerupSync.MaySpawn) return;
+        int count = Powerup.All.Count; // grabbed ones are gone; dropped and teammates' ones count too
+        if (count < refillBelow)
+            Spawn(count == 0 ? maxPowerups : Mathf.Min(refillAmount, maxPowerups - count));
     }
 
     // ------------------------------------------------------------------ placement
@@ -124,7 +124,7 @@ public class PowerupSpawner : MonoBehaviour
 
         // Existing powerups count as taken so new ones fill the gaps.
         var taken = new List<Vector3>();
-        foreach (GameObject p in spawned) if (p != null) taken.Add(p.transform.position);
+        foreach (Powerup p in Powerup.All) if (p != null) taken.Add(p.transform.position);
 
         // Farthest-point picking: each new powerup goes where it's farthest from all the others.
         for (int n = 0; n < count && candidates.Count > 0; n++)
@@ -143,7 +143,7 @@ public class PowerupSpawner : MonoBehaviour
             if (prefab == null) break;
 
             GameObject p = Instantiate(prefab, spot.point, Quaternion.FromToRotation(Vector3.up, spot.up), transform);
-            spawned.Add(p);
+            MpPowerupSync.Spawned(p.GetComponent<Powerup>(), Vector3.zero);
             taken.Add(spot.point);
         }
     }

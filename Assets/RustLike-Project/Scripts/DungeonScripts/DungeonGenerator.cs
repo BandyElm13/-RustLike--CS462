@@ -29,7 +29,7 @@ namespace ProceduralDungeons
         [Tooltip("Powerups that can appear in rooms (Damage, Mega Laser). List one more than once to make it more likely.")]
         [SerializeField] private GameObject[] roomPowerups;
         [Tooltip("Chance (0-1) that a room (not the start room) gets one powerup at its center. Uses the dungeon seed.")]
-        [SerializeField, Range(0f, 1f)] private float powerupChance = 0.2f;
+        [SerializeField, Range(0f, 1f)] private float powerupChance = 0.3f;
         [Tooltip("Height of the powerup above the room's origin (floor).")]
         [SerializeField] private float powerupHeight = 1f;
 

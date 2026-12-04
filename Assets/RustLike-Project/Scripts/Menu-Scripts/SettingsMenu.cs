@@ -40,7 +40,6 @@ public class SettingsMenu : MonoBehaviour
     // Fixed (not rebindable) controls, listed after the GameKeys actions.
     private static readonly string[,] FixedControls =
     {
-        { "Look",        "Mouse" },
         { "Shoot",       "Left Click" },
         { "Aim",         "Right Click" },
         { "Hotbar",      "1-0 / Wheel" },
@@ -134,6 +133,7 @@ public class SettingsMenu : MonoBehaviour
         Text(root, "Controls", new Vector2(left, y), new Vector2(400f, 60f), 52f, TextAlignmentOptions.Left, orange);
         KeyButton(root, "Reset", new Vector2(left + 890f, y), () => { GameKeys.ResetAll(); RefreshKeys(); }); // top right of the list
         y -= 70f;
+        SliderRow(root, "Look Sensitivity", GameKeys.Sensitivity, GameKeys.SetSensitivity, left, y, 2f); y -= 60f;
 
         // Two columns: every rebindable action (click its key, then press a new one), then the fixed ones.
         Color dim = new Color(orange.r, orange.g, orange.b, 0.8f);
@@ -143,7 +143,7 @@ public class SettingsMenu : MonoBehaviour
         for (int i = 0; i < total; i++)
         {
             float x = i < rows ? left : left + 590f;
-            float rowY = y - (i % rows) * 50f;
+            float rowY = y - (i % rows) * 46f;
             if (i < GameKeys.Count)
             {
                 GameAction action = (GameAction)i;
@@ -195,12 +195,13 @@ public class SettingsMenu : MonoBehaviour
         return text;
     }
 
-    private void SliderRow(RectTransform parent, string label, float value, System.Action<float> onChange, float left, float y)
+    private void SliderRow(RectTransform parent, string label, float value, System.Action<float> onChange, float left, float y, float max = 1f)
     {
         Text(parent, label, new Vector2(left, y), new Vector2(380f, 50f), 36f, TextAlignmentOptions.Left, orange);
         TextMeshProUGUI percent = Text(parent, "", new Vector2(left + 960f, y), new Vector2(140f, 50f), 36f, TextAlignmentOptions.Right, orange);
 
         Slider slider = CreateSlider(parent, new Vector2(left + 400f, y), new Vector2(520f, 26f));
+        if (max > 1f) { slider.minValue = 0.1f; slider.maxValue = max; } // sensitivity: 100% = normal
         slider.SetValueWithoutNotify(value);
         percent.text = Mathf.RoundToInt(value * 100f) + "%";
         slider.onValueChanged.AddListener(v =>

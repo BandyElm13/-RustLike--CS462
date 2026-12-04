@@ -52,7 +52,7 @@ public class FirstPersonHands : MonoBehaviour
     private void Update()
     {
         bool running = false;
-        if (controller != null)
+        if (controller != null && controller.enabled) // disabled while downed / paused: its IsMoving is stale
         {
             bool moving = runOnlyWhenSprinting ? controller.IsSprinting && controller.IsMoving : controller.IsMoving;
             running = moving && controller.IsGrounded && !controller.IsAiming;
@@ -82,11 +82,12 @@ public class FirstPersonHands : MonoBehaviour
 
     /// <summary>Use a powerup: the right hand inserts the USB while the left arm receives it. Returns false if busy.</summary>
     /// <param name="speed">Animation speed for this insert (1 = normal, 2 = twice as fast).</param>
-    public bool PlayUse(float speed = 1f)
+    /// <param name="newUsb">False when stacking onto a powerup already in the arm (no extra USB appears).</param>
+    public bool PlayUse(float speed = 1f, bool newUsb = true)
     {
         if (IsBusy || rightHand == null || leftHand == null) return false;
         rightHand.PlayInsert(leftHand.StackCount, speed); // count before this insert's OnReceiveSwap adds one
-        leftHand.PlayReceive(speed);
+        leftHand.PlayReceive(speed, newUsb);
         return true;
     }
 
