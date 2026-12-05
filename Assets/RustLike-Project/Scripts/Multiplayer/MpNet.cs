@@ -31,6 +31,7 @@ public enum MpMsg : byte
     AllDown,     // host -> all: everyone is down, normal death screen
     Ended,       // host -> all: session closed
     Combat,      // both ways: shared enemies (from, to [-1 = everyone], then MpEnemySync data; relayed by host)
+    StationRevive, // reviver -> host -> all: pay the team score and bring a dead player back at the hub station
 }
 
 public sealed class MpWriter

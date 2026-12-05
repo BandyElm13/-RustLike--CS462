@@ -63,8 +63,10 @@ public class PlayerStats : MonoBehaviour
 
     void Awake()
     {
-        // Following a teammate into this scene while spectating: be dead before anyone's Start looks us up.
-        if (!MpSpectate.WillResume) return;
+        // A station revive is loading the hub to come back alive. Don't force the dead pose.
+        if (MpSpectate.PendingStationRevive) return;
+        // Still dead from an earlier scene (followed a teammate, or someone landed and pulled this scene in).
+        if (!MpSpectate.FullyDead && !MpSpectate.WillResume) return;
         isDead = true;
         currentPlayerHealth = 0;
         Behaviour move = GetComponent<FirstPersonController>();
@@ -76,7 +78,25 @@ public class PlayerStats : MonoBehaviour
     void Start()
     {
         maxPlayerHealth = Mathf.Max(1, maxHealth);
-        // Spectate follow-load: stay dead and watch, instead of spawning back in at full health.
+        if (MpSpectate.ConsumeStationRevive(this))
+        {
+            SetUpDamageIndication();
+            return;
+        }
+        // Revive was paid while another scene was still loading. Stay dead until the hub comes up.
+        if (MpSpectate.PendingStationRevive)
+        {
+            isDead = true;
+            currentPlayerHealth = 0;
+            Behaviour waitMove = GetComponent<FirstPersonController>();
+            if (waitMove != null) waitMove.enabled = false;
+            Behaviour waitGun = GetComponent<PlayerShooting>();
+            if (waitGun != null) waitGun.enabled = false;
+            SetUpDamageIndication();
+            return;
+        }
+        // Any scene load while fully dead stays in spectate. A fresh Start used to set full health,
+        // which respawned dead players when a teammate left the planet and came back.
         if (MpSpectate.TryResume(this))
         {
             SetUpDamageIndication();

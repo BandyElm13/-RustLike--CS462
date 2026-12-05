@@ -26,7 +26,6 @@ public class MpSpectateCamera : MonoBehaviour
     private float pitch = 16f;
     private bool havePose;
     private Vector3 smoothPos;
-    private bool modelsHidden;
 
     public void Attach(Camera playerCamera, float lookSensitivity, Transform player)
     {
@@ -38,11 +37,7 @@ public class MpSpectateCamera : MonoBehaviour
             cam.enabled = true;
             AudioListener listener = cam.GetComponent<AudioListener>();
             if (listener != null) listener.enabled = true;
-            if (!modelsHidden)
-            {
-                HideViewModels(cam.transform);
-                modelsHidden = true;
-            }
+            HideViewModels(cam.transform);
         }
     }
 
