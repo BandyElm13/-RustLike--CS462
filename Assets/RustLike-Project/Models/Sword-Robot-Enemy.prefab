@@ -149,7 +149,7 @@ MonoBehaviour:
   hitRangeSlop: 0.4
   swingTimeout: 2
   reswingDelay: 0.9
-  backOffAfterHit: 0.5
+  backOffAfterHit: 0.3
 --- !u!114 &5368796710866294201
 MonoBehaviour:
   m_ObjectHideFlags: 0
