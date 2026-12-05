@@ -44,10 +44,6 @@ public class PlayerStats : MonoBehaviour
     [SerializeField] private AudioClip damageSound;
     [SerializeField, Range(0f, 1f)] private float damageSoundVolume = 0.8f;
     [SerializeField] private Vector2 damagePitchRange = new Vector2(0.85f, 1.15f);
-    [Tooltip("Camera kick when this player is hit. Tune on the player.")]
-    [SerializeField] private float hitShakeStrength = 0.35f;
-    [Tooltip("How long that kick lasts.")]
-    [SerializeField] private float hitShakeDuration = 0.22f;
 
     [Header("Low Health Vignette")]
     [Tooltip("Below this fraction of max health the vignette stays on, getting stronger as health drops (0 = off).")]
@@ -191,10 +187,6 @@ public class PlayerStats : MonoBehaviour
             damageAudio.pitch = Random.Range(damagePitchRange.x, damagePitchRange.y);
             damageAudio.PlayOneShot(damageSound, damageSoundVolume * GameAudioSettings.Sfx);
         }
-
-        Camera cam = GetComponentInChildren<Camera>();
-        if (cam != null)
-            CameraShake.Shake(cam, hitShakeStrength, hitShakeDuration);
     }
 
     private void UpdateVignette()

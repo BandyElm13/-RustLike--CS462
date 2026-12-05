@@ -125,9 +125,6 @@ public class EnemyStats : MonoBehaviour
     private float strafeSign = 1f;
     private float nextStrafeFlip;
     private Vector3 stuckRefPos;
-    private float lastUnstuckTime = -10f;
-    private float lastUnstuckSign = 1f;
-    private readonly RaycastHit[] wallHits = new RaycastHit[16];
     private float stuckRefTime;
     private Vector3 sidestepDir;
     private float sidestepUntil;
@@ -339,9 +336,6 @@ public class EnemyStats : MonoBehaviour
     /// <summary>Subclass combat / sight / melee logic.</summary>
     protected virtual void TickCombat() { }
 
-    /// <summary>Subclass cleanup when this enemy dies (hitboxes, tints). Shared score/death stays here.</summary>
-    protected virtual void OnDied() { }
-
     protected virtual void FixedUpdate()
     {
         if (isDead || NetPuppet) return;
@@ -425,18 +419,7 @@ public class EnemyStats : MonoBehaviour
 
         Quaternion aligned = TurnTowards(moveDir, up);
         Vector3 fwd = Vector3.ProjectOnPlane(aligned * Vector3.forward, up).normalized;
-        Vector3 vel = fwd * speed;
-        if (speed > 0.05f)
-        {
-            vel = AvoidStuck(pos, up, vel);
-            vel = SteerAroundWalls(pos, up, vel);
-        }
-        else
-        {
-            stuckRefPos = pos;
-            stuckRefTime = Time.time;
-        }
-        ApplyVelocity(vel, up);
+        ApplyVelocity(fwd * speed, up);
     }
 
     private void WanderStep(Vector3 up, out Vector3 moveDir, out float speed)
@@ -555,7 +538,6 @@ public class EnemyStats : MonoBehaviour
             move += Separation(pos, up) * maxSpeed;
             move = Vector3.ClampMagnitude(move, maxSpeed);
             move = AvoidStuck(pos, up, move);
-            move = SteerAroundWalls(pos, up, move);
         }
         else
         {
@@ -625,107 +607,31 @@ public class EnemyStats : MonoBehaviour
         return Vector3.ClampMagnitude(push, 1f);
     }
 
-    // If it has hardly moved while trying to walk, commit to a new direction for a second or two.
+    // If it has hardly moved while trying to walk, sidestep for a moment.
     private Vector3 AvoidStuck(Vector3 pos, Vector3 up, Vector3 move)
     {
         if (Time.time < sidestepUntil)
             return sidestepDir * move.magnitude;
 
-        // Prefabs still store the old 0.75s. A wall needs closer to a second before giving up on the slide.
-        float window = Mathf.Max(stuckCheckTime, 1.25f);
-        if (Time.time - stuckRefTime >= window)
+        if (stuckCheckTime > 0f && Time.time - stuckRefTime >= stuckCheckTime)
         {
             float moved = Vector3.ProjectOnPlane(pos - stuckRefPos, up).magnitude;
             float expected = move.magnitude * (Time.time - stuckRefTime);
             stuckRefPos = pos;
             stuckRefTime = Time.time;
 
-            if (expected > 0.8f && moved < 0.4f && moved < expected * 0.3f)
+            if (expected > 1f && moved < expected * 0.25f)
             {
                 Vector3 fwd = move.normalized;
                 float sign = Random.value < 0.5f ? -1f : 1f;
-                if (Time.time - lastUnstuckTime < window + 1.6f)
-                    sign = -lastUnstuckSign; // the last escape also failed: try the other way
-                lastUnstuckSign = sign;
-                lastUnstuckTime = Time.time;
-                Vector3 side = Vector3.Cross(up, fwd) * sign;
-                sidestepDir = (side - fwd * 0.35f).normalized;
-                if (sidestepDir.sqrMagnitude < 0.01f)
-                    sidestepDir = side.sqrMagnitude > 0.01f ? side.normalized : fwd;
-                sidestepUntil = Time.time + 1.5f;
-                flankSign = sign;
+                sidestepDir = (Vector3.Cross(up, fwd) * sign - fwd * 0.35f).normalized;
+                sidestepUntil = Time.time + 0.8f;
+                flankSign = sign;     // keep going round on that side afterwards
                 strafeSign = sign;
-                if (CurrentMoveState == MoveState.Wander)
-                    wanderDir = sidestepDir;
                 return sidestepDir * move.magnitude;
             }
         }
         return move;
-    }
-
-    // Open ground (no wall in the probes) returns the chase velocity unchanged.
-    private Vector3 SteerAroundWalls(Vector3 pos, Vector3 up, Vector3 move)
-    {
-        Vector3 dir = Vector3.ProjectOnPlane(move, up);
-        float speed = dir.magnitude;
-        if (speed < 0.05f) return move;
-        dir /= speed;
-
-        float ahead = Mathf.Clamp(speed * 0.35f, 0.9f, 2.2f);
-        Vector3 origin = pos + up * 0.75f;
-
-        if (!WallAhead(origin, dir, ahead, up, out RaycastHit hit))
-        {
-            Vector3 left = Quaternion.AngleAxis(-35f, up) * dir;
-            Vector3 right = Quaternion.AngleAxis(35f, up) * dir;
-            bool blockedLeft = WallAhead(origin, left, ahead * 0.85f, up, out _);
-            bool blockedRight = WallAhead(origin, right, ahead * 0.85f, up, out _);
-            if (blockedLeft == blockedRight) return move;
-            Vector3 open = blockedLeft ? right : left;
-            return Vector3.Slerp(dir, open, 0.6f).normalized * speed;
-        }
-
-        Vector3 wall = Vector3.ProjectOnPlane(hit.normal, up);
-        if (wall.sqrMagnitude < 0.0001f) return move;
-        wall.Normalize();
-        Vector3 slide = Vector3.ProjectOnPlane(dir, wall);
-        if (slide.sqrMagnitude < 0.04f)
-        {
-            Vector3 side = Vector3.Cross(up, wall);
-            if (player != null)
-            {
-                Vector3 to = Vector3.ProjectOnPlane(player.position - pos, up);
-                if (Vector3.Dot(side, to) < 0f) side = -side;
-            }
-            else if (Vector3.Dot(side, dir) < 0f) side = -side;
-            slide = side;
-        }
-        return slide.normalized * speed;
-    }
-
-    private bool WallAhead(Vector3 origin, Vector3 dir, float dist, Vector3 up, out RaycastHit best)
-    {
-        best = default;
-        if (dir.sqrMagnitude < 0.0001f) return false;
-        int count = Physics.SphereCastNonAlloc(origin, 0.3f, dir.normalized, wallHits, dist, groundMask, QueryTriggerInteraction.Ignore);
-        float nearest = float.MaxValue;
-        bool found = false;
-        for (int i = 0; i < count; i++)
-        {
-            Collider c = wallHits[i].collider;
-            if (c == null) continue;
-            if (c.transform.IsChildOf(transform)) continue;
-            if (c.GetComponentInParent<EnemyStats>() != null) continue;
-            if (c.GetComponentInParent<PlayerStats>() != null) continue;
-            if (Vector3.Dot(wallHits[i].normal, up) > 0.45f) continue; // floor / ramp, not a wall
-            if (wallHits[i].distance < nearest)
-            {
-                nearest = wallHits[i].distance;
-                best = wallHits[i];
-                found = true;
-            }
-        }
-        return found;
     }
 
     /// <summary>Distance at which chase speed becomes zero. Subclasses may tighten this.</summary>
@@ -828,7 +734,6 @@ public class EnemyStats : MonoBehaviour
     {
         if (isDead) return;
         isDead = true;
-        OnDied();
 
         movementLocked = false;
         if (enemyAnimations != null)
