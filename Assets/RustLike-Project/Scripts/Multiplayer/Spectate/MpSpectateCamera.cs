@@ -123,7 +123,7 @@ public class MpSpectateCamera : MonoBehaviour
         if (len < 0.05f) return to;
         Vector3 dir = delta / len;
 
-        int count = Physics.Raycast(from, dir, hits, len, ~0, QueryTriggerInteraction.Ignore);
+        int count = Physics.RaycastNonAlloc(from, dir, hits, len, ~0, QueryTriggerInteraction.Ignore);
         float best = len;
         for (int i = 0; i < count; i++)
         {
