@@ -50,6 +50,7 @@ public class MpEnemySync : MonoBehaviour
     private string scene;
     private WaveManager wave;
     private bool decided, authority;
+    private int lastObservers;
     private float loadedAt, noOwnerSince = -1f, nextSnap, nextKey;
     private int nextLocalId = 1;
     private readonly Dictionary<int, NetEnemy> byId = new Dictionary<int, NetEnemy>();
@@ -308,12 +309,17 @@ public class MpEnemySync : MonoBehaviour
         return n;
     }
 
-    private bool AnyoneElseHere()
+    // Anyone still in this scene needs the enemies, including a dead player who is spectating.
+    // Skipping them froze their copies while the person they watch kept the live ones.
+    private int OthersInScene()
     {
+        int n = 0;
         foreach (MpPlayer p in MultiplayerSession.Players)
-            if (p.Id != MultiplayerSession.LocalId && p.HasState && !p.Dead && p.Scene == scene) return true;
-        return false;
+            if (p.Id != MultiplayerSession.LocalId && p.HasState && p.Scene == scene) n++;
+        return n;
     }
+
+    private bool AnyoneElseHere() => OthersInScene() > 0;
 
     // ------------------------------------------------------------------ runner
 
@@ -347,7 +353,11 @@ public class MpEnemySync : MonoBehaviour
 
         if (Time.unscaledTime < nextSnap) return;
         nextSnap = Time.unscaledTime + 1f / Mathf.Max(2f, MpConfig.EnemySyncRate);
-        if (!AnyoneElseHere()) return; // nobody to tell
+        int others = OthersInScene();
+        if (others == 0) { lastObservers = 0; return; }
+        // Someone just showed up (a teammate, or a spectator after bleeding out): send the whole set now,
+        // not only the enemies that moved, so their view matches immediately.
+        if (others != lastObservers) { lastObservers = others; nextKey = 0f; }
 
         bool key = Time.unscaledTime >= nextKey;
         if (key) nextKey = Time.unscaledTime + KeyframeEvery;
