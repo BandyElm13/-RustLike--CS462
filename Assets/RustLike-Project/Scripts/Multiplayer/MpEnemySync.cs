@@ -136,6 +136,14 @@ public class MpEnemySync : MonoBehaviour
             foreach (EnemyStats e in EnemyStats.ActiveEnemies)
                 if (e != null && !e.IsDead && !byStats.ContainsKey(e)) { Register(e); e.NetPuppet = true; }
 
+        // A fully dead spectator must not run the shared enemies (that would spawn a second set).
+        if (MpSpectate.IsSpectating && (authority || !decided))
+        {
+            foreach (EnemyStats e in new List<EnemyStats>(EnemyStats.ActiveEnemies))
+                if (e != null) e.NetPuppet = true;
+            BecomeRemote();
+        }
+
         if (!decided) Decide();
         else if (!authority) WatchRunner();
         else CheckYield();
@@ -182,6 +190,7 @@ public class MpEnemySync : MonoBehaviour
 
     private bool IAmLowestHere()
     {
+        if (MpSpectate.IsSpectating) return false;
         int me = MultiplayerSession.LocalId;
         foreach (MpPlayer p in MultiplayerSession.Players)
             if (p.Id < me && p.HasState && !p.Dead && p.Scene == scene) return false;
@@ -191,12 +200,14 @@ public class MpEnemySync : MonoBehaviour
     private void Decide()
     {
         if (Time.time - loadedAt < DecideDelay) return;
+        if (MpSpectate.IsSpectating) { BecomeRemote(); return; }
         if (FindRunner() != null) BecomeRemote();
         else if (IAmLowestHere() || Time.time - loadedAt > 6f) BecomeAuthority();
     }
 
     private void WatchRunner()
     {
+        if (MpSpectate.IsSpectating) return;
         if (FindRunner() != null) { noOwnerSince = -1f; return; }
         if (noOwnerSince < 0f) noOwnerSince = Time.time;
         if (Time.time - noOwnerSince > TakeoverDelay && IAmLowestHere())

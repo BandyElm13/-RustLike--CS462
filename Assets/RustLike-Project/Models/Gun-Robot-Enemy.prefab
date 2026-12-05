@@ -119,9 +119,10 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: e2fdecadb152f99409556657c53d82e6, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::GunEnemyStats
-  maxHealth: 40
-  scoreValue: 10
-  dungeonScoreValue: 20
+  maxHealth: 80
+  scoreValue: 20
+  dungeonScoreValue: 30
+  megaLaserDamage: 1
   player: {fileID: 0}
   detectRange: 100
   loseRange: 101
@@ -136,6 +137,22 @@ MonoBehaviour:
     m_Bits: 4294967295
   wanderInterval: {x: 2, y: 5}
   idleChance: 0.25
+  healthMultiplier: 1.5
+  speedMultiplier: 1.25
+  damageMultiplier: 1.2
+  attackRateMultiplier: 1.2
+  smartAI: 1
+  leadPlayerTime: 0.6
+  flankAngle: 35
+  flankFadeDistance: 10
+  dodgeStrength: 0.7
+  dodgeSwitchTime: 0.7
+  closingBurst: 1.2
+  separationRadius: 2.5
+  stuckCheckTime: 0.75
+  aggroMemory: 8
+  retreatHealthFraction: 0.3
+  retreatTime: 1.2
   exampleDamage: 5
   sightRange: 18
   fireInterval: 1
@@ -145,6 +162,9 @@ MonoBehaviour:
     serializedVersion: 2
     m_Bits: 4294967295
   aimTimeout: 2.5
+  preferredRangeFraction: 0.6
+  strafeWhileShooting: 1
+  tracerColor: {r: 1, g: 0.2, b: 0.15, a: 1}
 --- !u!114 &7256730212954213953
 MonoBehaviour:
   m_ObjectHideFlags: 0

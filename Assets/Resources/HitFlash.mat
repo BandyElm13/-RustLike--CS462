@@ -45,19 +45,30 @@ Material:
         m_Texture: {fileID: 0}
         m_Scale: {x: 1, y: 1}
         m_Offset: {x: 0, y: 0}
+    - _MainTex:
+        m_Texture: {fileID: 0}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
     m_Ints: []
     m_Floats:
+    - _AddPrecomputedVelocity: 0
     - _AlphaClip: 0
+    - _AlphaToMask: 0
     - _Blend: 0
+    - _BlendOp: 0
     - _Cull: 2
+    - _Cutoff: 0.5
     - _DstBlend: 10
     - _DstBlendAlpha: 10
     - _QueueOffset: 0
+    - _SampleGI: 0
     - _SrcBlend: 5
     - _SrcBlendAlpha: 1
     - _Surface: 1
+    - _XRMotionVectorsPass: 1
     - _ZWrite: 0
     m_Colors:
     - _BaseColor: {r: 1, g: 0.05, b: 0.05, a: 0.55}
+    - _Color: {r: 1, g: 0.049999982, b: 0.049999982, a: 0.55}
   m_BuildTextureStacks: []
   m_AllowLocking: 1

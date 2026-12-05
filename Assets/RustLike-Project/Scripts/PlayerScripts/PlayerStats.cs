@@ -61,10 +61,49 @@ public class PlayerStats : MonoBehaviour
     private float regenCooldown;   // counts down after a hit; regen runs at 0
     private float regenBuffer;     // fractional health waiting to be added
 
+    void Awake()
+    {
+        // A station revive is loading the hub to come back alive. Don't force the dead pose.
+        if (MpSpectate.PendingStationRevive) return;
+        // Still dead from an earlier scene (followed a teammate, or someone landed and pulled this scene in).
+        if (!MpSpectate.FullyDead && !MpSpectate.WillResume) return;
+        isDead = true;
+        currentPlayerHealth = 0;
+        Behaviour move = GetComponent<FirstPersonController>();
+        if (move != null) move.enabled = false;
+        Behaviour gun = GetComponent<PlayerShooting>();
+        if (gun != null) gun.enabled = false;
+    }
+
     void Start()
     {
-        // Automatically resets player health to full whenever you press Start/Play
         maxPlayerHealth = Mathf.Max(1, maxHealth);
+        if (MpSpectate.ConsumeStationRevive(this))
+        {
+            SetUpDamageIndication();
+            return;
+        }
+        // Revive was paid while another scene was still loading. Stay dead until the hub comes up.
+        if (MpSpectate.PendingStationRevive)
+        {
+            isDead = true;
+            currentPlayerHealth = 0;
+            Behaviour waitMove = GetComponent<FirstPersonController>();
+            if (waitMove != null) waitMove.enabled = false;
+            Behaviour waitGun = GetComponent<PlayerShooting>();
+            if (waitGun != null) waitGun.enabled = false;
+            SetUpDamageIndication();
+            return;
+        }
+        // Any scene load while fully dead stays in spectate. A fresh Start used to set full health,
+        // which respawned dead players when a teammate left the planet and came back.
+        if (MpSpectate.TryResume(this))
+        {
+            SetUpDamageIndication();
+            return;
+        }
+
+        // Automatically resets player health to full whenever you press Start/Play
         currentPlayerHealth = maxPlayerHealth;
         isDead = false;
         LastCombatTime = -999f;
@@ -195,7 +234,9 @@ public class PlayerStats : MonoBehaviour
         FinishDeath();
     }
 
-    // The normal death: death screen. (Multiplayer calls this too, when nobody revives you in time.)
+    // The normal death: death screen. Multiplayer calls this when nobody is left to spectate.
+    public void ShowDeathScreen() => FinishDeath();
+
     private void FinishDeath()
     {
         isDead = true;

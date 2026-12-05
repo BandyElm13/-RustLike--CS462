@@ -58,6 +58,7 @@ public class MpGameScene : MonoBehaviour
         sceneName = SceneManager.GetActiveScene().name;
         hub = FindAnyObjectByType<PlanetaryInjectionTransition>();
         gameObject.AddComponent<MpTeamHud>();
+        if (sceneName == MpConfig.StartScene) gameObject.AddComponent<MpReviveStation>();
         if (hub != null) gameObject.AddComponent<MpHubSync>();
         MultiplayerSession.PlayerEvent += OnPlayerEvent;
         MultiplayerSession.CombatReceived += OnCombat;
@@ -93,6 +94,12 @@ public class MpGameScene : MonoBehaviour
 
     private void Update()
     {
+        if (MpSpectate.PendingStationRevive && !LoadingScreen.IsLoading && sceneName != MpConfig.StartScene)
+        {
+            ShipState.ArrivingFromSurface = false;
+            LoadingScreen.Load(MpConfig.StartScene);
+        }
+
         if (!MultiplayerSession.InGame)
         {
             // Session over: back to normal solo play.
