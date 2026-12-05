@@ -73,6 +73,7 @@ public class DeathSequence : MonoBehaviour
     [SerializeField] private AudioClip skipClickSound;
 
     private bool leaving;
+    private TMP_Text contributionsText;
 
     private void Start()
     {
@@ -98,9 +99,12 @@ public class DeathSequence : MonoBehaviour
         if (scoreText != null)
             scoreText.text = string.Format(scoreFormat, EnemyStats.currentScore.ToString("D3"));
 
+        BuildContributions();
+
         SetAlpha(youDiedText, 0f);
         SetAlpha(timeAliveText, 0f);
         SetAlpha(scoreText, 0f);
+        SetAlpha(contributionsText, 0f);
 
         PlayDeathMusic();
 
@@ -173,7 +177,33 @@ public class DeathSequence : MonoBehaviour
         leaving = true;
         if (AudioManager.instance != null && !string.IsNullOrEmpty(continueMusicState))
             AudioManager.instance.TriggerMusicState(continueMusicState);
-        LoadingScreen.Load(continueScene);
+        // Multiplayer stays in the same session and comes back to the lobby. Solo goes to the menu as before.
+        if (MultiplayerSession.InGame) MultiplayerSession.ReturnToLobby();
+        else LoadingScreen.Load(continueScene);
+    }
+
+    // One line per player under the team score. Solo has no list.
+    private void BuildContributions()
+    {
+        if (scoreText == null || !MultiplayerSession.InGame) return;
+        string[] lines = MultiplayerSession.ContributionLines();
+        if (lines.Length == 0) return;
+
+        contributionsText = Instantiate(scoreText, scoreText.transform.parent);
+        contributionsText.gameObject.name = "Contributions";
+        contributionsText.text = string.Join("\n", lines);
+        contributionsText.fontSize = 34f;
+        contributionsText.enableAutoSizing = true;
+        contributionsText.fontSizeMin = 22f;
+        contributionsText.fontSizeMax = 34f;
+        contributionsText.alignment = TextAlignmentOptions.Center;
+        contributionsText.raycastTarget = false;
+
+        RectTransform from = scoreText.rectTransform;
+        RectTransform to = contributionsText.rectTransform;
+        float height = Mathf.Max(80f, 42f * lines.Length);
+        to.sizeDelta = new Vector2(from.sizeDelta.x, height);
+        to.anchoredPosition = from.anchoredPosition + new Vector2(0f, -(from.sizeDelta.y + height) * 0.5f - 16f);
     }
 
     // Fade in "You Died", then Time Alive, then Score; hold; slowly fade all out; then load the next scene.
@@ -185,6 +215,8 @@ public class DeathSequence : MonoBehaviour
         yield return Fade(new[] { timeAliveText }, 0f, 1f, timeAliveFadeDuration);
         yield return new WaitForSecondsRealtime(scoreDelay);
         yield return Fade(new[] { scoreText }, 0f, 1f, scoreFadeDuration);
+        if (contributionsText != null)
+            yield return Fade(new[] { contributionsText }, 0f, 1f, scoreFadeDuration);
 
         yield return new WaitForSecondsRealtime(holdDuration);
 
@@ -194,7 +226,7 @@ public class DeathSequence : MonoBehaviour
             if (usingFallbackMusic) StartCoroutine(FadeLocalMusic(fadeOutDuration));
             else if (AudioManager.instance != null) AudioManager.instance.FadeOutMusic(fadeOutDuration);
         }
-        yield return Fade(new[] { youDiedText, timeAliveText, scoreText }, 1f, 0f, fadeOutDuration);
+        yield return Fade(new[] { youDiedText, timeAliveText, scoreText, contributionsText }, 1f, 0f, fadeOutDuration);
         yield return new WaitForSecondsRealtime(endPause);
 
         LoadContinueScene();

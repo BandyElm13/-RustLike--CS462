@@ -389,6 +389,67 @@ public class MultiplayerSession : MonoBehaviour
         LoadingScreen.Load(scene);
     }
 
+    /// <summary>
+    /// One line per player, slot order: "Player 1 : Name  1,200".
+    /// Read this before ReturnToLobby, which clears the scores.
+    /// </summary>
+    public static string[] ContributionLines()
+    {
+        var s = Instance;
+        if (s == null || s.players.Count == 0) return System.Array.Empty<string>();
+        var copy = new List<MpPlayer>(s.players);
+        copy.Sort((a, b) => a.Slot != b.Slot ? a.Slot.CompareTo(b.Slot) : a.Id.CompareTo(b.Id));
+        var lines = new string[copy.Count];
+        for (int i = 0; i < copy.Count; i++)
+        {
+            string name = string.IsNullOrEmpty(copy[i].Name) ? "Player " + (i + 1) : copy[i].Name;
+            lines[i] = "Player " + (i + 1) + " : " + name + "  " + copy[i].Score.ToString("N0");
+        }
+        return lines;
+    }
+
+    /// <summary>
+    /// Death screen or credits finished. Stay connected, drop back to the lobby, and open the main menu.
+    /// Does nothing in solo (the caller loads the menu itself).
+    /// </summary>
+    public static void ReturnToLobby()
+    {
+        var s = Instance;
+        if (s == null || s.phase != MpPhase.Game) return;
+
+        // Set this before the load. Arriving at the main menu while still in Game would drop the session.
+        s.phase = MpPhase.Lobby;
+        foreach (MpPlayer p in s.players)
+        {
+            p.Ready = false;
+            p.Score = 0;
+            p.Downed = false;
+            p.Dead = false;
+            p.HasState = false;
+            p.Paused = false;
+        }
+        s.departedScore = 0;
+        s.teamSpent = 0;
+        s.scoreEpoch++;
+        s.stationAliveUntil.Clear();
+        s.lastShownScore = 0;
+
+        RunTimer.ResetRun();
+        EnemyStats.currentScore = 0;
+        ShipState.ResetRun();
+        ProceduralDungeons.DungeonRunState.ResetRun();
+        PowerupInventory.ResetRun();
+        WaveManager.ResetRun();
+
+        Time.timeScale = 1f;
+        AudioListener.pause = false;
+        if (s.isHost) s.BroadcastLobby();
+        LobbyChanged?.Invoke();
+
+        if (Application.CanStreamedLevelBeLoaded(MpConfig.MainMenuScene))
+            LoadingScreen.Load(MpConfig.MainMenuScene);
+    }
+
     private static void SetDungeonSeed(int seed)
     {
         try

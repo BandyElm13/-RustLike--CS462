@@ -46,6 +46,7 @@ public class EndCreditsSequence : MonoBehaviour
     private bool fadeFromScene;
     private float startDelay;
     private int finalScore;
+    private string[] contributions;
     private bool team;
     private string introLine;
     private TMP_FontAsset font;
@@ -87,6 +88,7 @@ public class EndCreditsSequence : MonoBehaviour
         s.finalScore = score;
         s.team = team;
         s.introLine = introLine;
+        s.contributions = team ? MultiplayerSession.ContributionLines() : null;
         s.Build();               // built now so the very next frame is already covered
         s.StartCoroutine(s.Run());
         return s;
@@ -250,6 +252,10 @@ public class EndCreditsSequence : MonoBehaviour
         // 3) Mission complete + score.
         if (!skip) yield return Show(IntroCard(), CardSeconds + 1f);
 
+        // 3b) Multiplayer: each player's points, then the rest of the credits.
+        if (!skip && contributions != null && contributions.Length > 0)
+            yield return Show(ContributionsCard(), CardSeconds);
+
         // 4) Title (on its own: it is wide).
         if (!skip) yield return Show(TitleCard(), CardSeconds + 0.5f);
 
@@ -344,7 +350,12 @@ public class EndCreditsSequence : MonoBehaviour
 
         string menu = director != null ? director.MainMenuScene : "Main Menu";
         if (director != null) director.PrepareLeave();
-        if (Application.CanStreamedLevelBeLoaded(menu))
+        // Same session, back to the lobby. Solo still loads the main menu below.
+        if (MultiplayerSession.InGame)
+        {
+            MultiplayerSession.ReturnToLobby();
+        }
+        else if (Application.CanStreamedLevelBeLoaded(menu))
         {
             LoadingScreen.Load(menu);
         }
@@ -396,6 +407,18 @@ public class EndCreditsSequence : MonoBehaviour
         AddLine(card, -12f, 1000f, 0.45f);
         AddCounter(card, team ? "TEAM SCORE  " : "FINAL SCORE  ", finalScore, 40f, -72f, 0.7f);
         AddText(card, "RETURNING TO ORBIT", 24f, DimOrange, -135f, 1100f, 18f, 1.3f, false);
+        return card;
+    }
+
+    private CanvasGroup ContributionsCard()
+    {
+        CanvasGroup card = NewCard("Contributions");
+        int n = contributions != null ? contributions.Length : 0;
+        float top = 40f + n * 36f;
+        AddText(card, "CONTRIBUTIONS", 32f, DimOrange, top + 50f, 800f, 16f, 0f, false);
+        AddLine(card, top + 18f, 360f, 0.15f);
+        for (int i = 0; i < n; i++)
+            AddText(card, contributions[i], 48f, Orange, top - 40f - i * 72f, 1200f, 4f, 0.3f + i * 0.22f, true);
         return card;
     }
 
