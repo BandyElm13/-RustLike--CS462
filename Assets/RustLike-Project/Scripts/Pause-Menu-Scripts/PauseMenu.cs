@@ -245,7 +245,8 @@ public class PauseMenu : MonoBehaviour
         if (landLaunch != null && landLaunch.isActiveAndEnabled && landLaunch.IsBusy) { reason = "landing/launch"; return false; }
 
         PlayerStats stats = FindAnyObjectByType<PlayerStats>();
-        if (stats != null && stats.isDead) { reason = "player dead"; return false; }
+        // Fully dead and spectating: pause still opens, so you can quit. Downed / dying otherwise: no pause.
+        if (stats != null && stats.isDead && !MpSpectate.IsSpectating) { reason = "player dead"; return false; }
         return true;
     }
 
