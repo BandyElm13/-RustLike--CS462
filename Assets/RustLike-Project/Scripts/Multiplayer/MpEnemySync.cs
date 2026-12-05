@@ -489,11 +489,16 @@ public class MpEnemySync : MonoBehaviour
                 if (kind == 0) { if (pa != null) pa.PlayShot(); if (n.Stats is GunEnemyStats g) g.ShowShot(); }
                 else if (kind == 1)
                 {
+                    // Wind-up only. The swing clip starts on kind 2, when the host's active frames begin.
                     if (pa != null) pa.BeginWindup();
+                    n.SwingEndAt = Time.time + 2.2f;
+                }
+                else if (kind == 2)
+                {
                     if (n.Stats.Animations != null) n.Stats.Animations.PlayAttackOnceThenIdle();
+                    if (pa != null) pa.PlayStrike();
                     n.SwingEndAt = Time.time + 1.4f;
                 }
-                else if (kind == 2) { if (pa != null) pa.PlayStrike(); n.SwingEndAt = Time.time + 0.5f; }
                 break;
             }
         }
