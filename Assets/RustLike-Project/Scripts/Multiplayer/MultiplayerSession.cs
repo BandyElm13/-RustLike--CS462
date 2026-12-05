@@ -993,7 +993,7 @@ public static class MpConfig
     public static int ReviveHealthPercent = 50;
     public static int StationReviveCost = 1000;
     public static float StationReviveHoldSeconds = 3f;
-    public static float StationReviveRange = 3.5f;
+    public static float StationReviveRange = 1.5f;
     public static float BleedOutSeconds = 90f;
     /// <summary>Scenes where every player keeps their own enemies (not shared). The Hub has no combat.</summary>
     public static string[] PerPlayerScenes = { }; // the Dungeon is shared too now (same seed = same enemies on every PC)
