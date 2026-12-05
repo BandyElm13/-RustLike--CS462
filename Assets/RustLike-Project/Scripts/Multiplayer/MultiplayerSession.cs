@@ -988,13 +988,13 @@ public static class MpConfig
     public static string StartScene = "Hub";
     public static string DeathScene = "DeathScene";
     public static KeyCode ReviveKey => GameKeys.Get(GameAction.Revive); // rebindable (Settings > Controls)
-    public static float ReviveRange = 3f;
+    public static float ReviveRange = 1f;
     public static float ReviveHoldSeconds = 3f;
     public static int ReviveHealthPercent = 50;
     public static int StationReviveCost = 1000;
     public static float StationReviveHoldSeconds = 3f;
     public static float StationReviveRange = 3.5f;
-    public static float BleedOutSeconds = 5f;
+    public static float BleedOutSeconds = 90f;
     /// <summary>Scenes where every player keeps their own enemies (not shared). The Hub has no combat.</summary>
     public static string[] PerPlayerScenes = { }; // the Dungeon is shared too now (same seed = same enemies on every PC)
     /// <summary>Shared enemy updates per second (sent by whoever runs the enemies in that scene).</summary>

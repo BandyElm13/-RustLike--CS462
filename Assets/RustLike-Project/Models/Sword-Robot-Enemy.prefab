@@ -110,8 +110,9 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::SwordEnemyStats
   maxHealth: 150
-  scoreValue: 20
+  scoreValue: 40
   dungeonScoreValue: 0
+  megaLaserDamage: 1
   player: {fileID: 0}
   detectRange: 100
   loseRange: 101
@@ -126,11 +127,29 @@ MonoBehaviour:
     m_Bits: 4294967295
   wanderInterval: {x: 2, y: 5}
   idleChance: 0.25
+  healthMultiplier: 1.5
+  speedMultiplier: 1.25
+  damageMultiplier: 1.2
+  attackRateMultiplier: 1.2
+  smartAI: 1
+  leadPlayerTime: 0.6
+  flankAngle: 35
+  flankFadeDistance: 10
+  dodgeStrength: 0.7
+  dodgeSwitchTime: 0.7
+  closingBurst: 1.2
+  separationRadius: 2.5
+  stuckCheckTime: 0.75
+  aggroMemory: 8
+  retreatHealthFraction: 0.3
+  retreatTime: 1.2
   exampleDamage: 50
   attackRange: 10
   exitSlop: 0.35
   hitRangeSlop: 0.4
   swingTimeout: 2
+  reswingDelay: 0.9
+  backOffAfterHit: 0.5
 --- !u!114 &5368796710866294201
 MonoBehaviour:
   m_ObjectHideFlags: 0

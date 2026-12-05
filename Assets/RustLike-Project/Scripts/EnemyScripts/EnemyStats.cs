@@ -30,7 +30,7 @@ public class EnemyStats : MonoBehaviour
     [SerializeField, Range(0.05f, 1f)] private float megaLaserDamage = 1f;
 
     // Global team score (ScoreDisplay reads this). Reset per run by PressPlay.
-    public static int currentScore = 0;
+    public static int currentScore = 10;
 
     // Start every Play session at 0, even with Domain Reload off (e.g. Play pressed in a planet scene).
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
