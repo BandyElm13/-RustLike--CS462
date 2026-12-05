@@ -17,7 +17,12 @@ using UnityEngine.SceneManagement;
 public class MpSpectate : MonoBehaviour
 {
     // WillResume covers the gap while a follow-load destroys this object and the next scene's player wakes up.
-    public static bool IsSpectating => WillResume || (current != null && current.spectating);
+    /// <summary>True from the moment bleed-out finishes until a station revive or the real death screen. Survives scene loads.</summary>
+    public static bool FullyDead { get; private set; }
+    /// <summary>Hub revive station paid for us. The next player spawn comes back alive at ReviveSpawn.</summary>
+    public static bool PendingStationRevive { get; private set; }
+    // FullyDead covers scene loads that are not our own follow (a teammate leaves the planet and lands again).
+    public static bool IsSpectating => !PendingStationRevive && (FullyDead || WillResume || (current != null && current.spectating));
     /// <summary>The next scene load should come back into spectate (following a teammate across scenes).</summary>
     public static bool WillResume { get; private set; }
     public static MpPlayer Watched => current != null ? current.watched : null;
@@ -38,6 +43,12 @@ public class MpSpectate : MonoBehaviour
     private int targetId = -1;
     private MpPlayer watched;
     private bool forceSnap = true;
+    private bool hasCamRest;
+    private Vector3 camRestPos;
+    private Quaternion camRestRot;
+    private int reviveSnapFrames;
+    private Vector3 reviveSnapPos;
+    private Quaternion reviveSnapRot;
     private readonly List<MpPlayer> living = new List<MpPlayer>();
     private readonly List<MpPlayer> livingHere = new List<MpPlayer>();
 
@@ -45,6 +56,8 @@ public class MpSpectate : MonoBehaviour
     private static void ResetStatics()
     {
         current = null;
+        FullyDead = false;
+        PendingStationRevive = false;
         WillResume = false;
         resumeTargetId = -1;
         dieAfterLoad = false;
@@ -62,10 +75,55 @@ public class MpSpectate : MonoBehaviour
         if (mode != LoadSceneMode.Single) return;
         if (scene.name == MpConfig.MainMenuScene || scene.name == MpConfig.DeathScene)
         {
+            FullyDead = false;
+            PendingStationRevive = false;
             WillResume = false;
             dieAfterLoad = false;
             resumeTargetId = -1;
         }
+    }
+
+    /// <summary>Hub station paid for this player. Come back alive at ReviveSpawn (loading the hub first if needed).</summary>
+    public static void ReviveFromStation()
+    {
+        PendingStationRevive = true;
+        FullyDead = false;
+        WillResume = false;
+        dieAfterLoad = false;
+        resumeTargetId = -1;
+
+        if (current != null) current.DetachForRevive();
+
+        string scene = SceneManager.GetActiveScene().name;
+        if (scene != MpConfig.StartScene)
+        {
+            // A return-from-surface flag would play the launch cinematic and pull them off ReviveSpawn.
+            ShipState.ArrivingFromSurface = false;
+            if (!LoadingScreen.IsLoading) LoadingScreen.Load(MpConfig.StartScene);
+            return;
+        }
+
+        PlayerStats stats = Object.FindAnyObjectByType<PlayerStats>();
+        if (stats != null) ConsumeStationRevive(stats);
+    }
+
+    /// <summary>Called from PlayerStats.Start when a station revive is waiting. True = this player is alive again.</summary>
+    public static bool ConsumeStationRevive(PlayerStats stats)
+    {
+        if (!PendingStationRevive || stats == null) return false;
+        // The spawn point lives on the hub ship. Any other scene keeps the flag and loads the hub.
+        if (SceneManager.GetActiveScene().name != MpConfig.StartScene && FindReviveSpawn() == null)
+            return false;
+        PendingStationRevive = false;
+        FullyDead = false;
+        WillResume = false;
+        dieAfterLoad = false;
+        resumeTargetId = -1;
+
+        MpSpectate s = stats.GetComponent<MpSpectate>();
+        if (s == null) s = stats.gameObject.AddComponent<MpSpectate>();
+        s.FinishStationRevive(stats);
+        return true;
     }
 
     /// <summary>
@@ -90,6 +148,7 @@ public class MpSpectate : MonoBehaviour
         if (dieAfterLoad)
         {
             dieAfterLoad = false;
+            FullyDead = false;
             WillResume = false;
             resumeTargetId = -1;
             stats.isDead = true;
@@ -97,7 +156,8 @@ public class MpSpectate : MonoBehaviour
             stats.ShowDeathScreen();
             return true;
         }
-        if (!WillResume) return false;
+        // Stay dead across every scene load, not only the ones spectate itself started.
+        if (!FullyDead && !WillResume) return false;
 
         WillResume = false;
         int id = resumeTargetId;
@@ -112,6 +172,7 @@ public class MpSpectate : MonoBehaviour
     {
         stats = s;
         current = this;
+        FullyDead = true;
         spectating = true;
         ending = false;
         departing = false;
@@ -134,10 +195,12 @@ public class MpSpectate : MonoBehaviour
         }
 
         Camera cam = GetComponentInChildren<Camera>(true);
+        RememberCameraRest(cam);
         float sens = controller != null ? controller.lookSensitivity : 2f;
         orbit = GetComponent<MpSpectateCamera>();
         if (orbit == null) orbit = gameObject.AddComponent<MpSpectateCamera>();
         orbit.Attach(cam, sens, transform);
+        orbit.enabled = true;
 
         hud = GetComponent<MpSpectateHud>();
         if (hud == null) hud = gameObject.AddComponent<MpSpectateHud>();
@@ -203,6 +266,12 @@ public class MpSpectate : MonoBehaviour
 
     private void LateUpdate()
     {
+        // The hub's own Start puts everyone on PlayerSpawnPoint. Snap after that so the station spawn wins.
+        if (reviveSnapFrames > 0)
+        {
+            reviveSnapFrames--;
+            SnapTo(reviveSnapPos, reviveSnapRot);
+        }
         if (!spectating || ending || PauseMenu.IsPaused || LoadingScreen.IsLoading) return;
         if (Cursor.lockState != CursorLockMode.Locked)
         {
@@ -309,6 +378,7 @@ public class MpSpectate : MonoBehaviour
 
         ending = true;
         spectating = false;
+        FullyDead = false;
         dieAfterLoad = false;
         WillResume = false;
         resumeTargetId = -1;
@@ -325,6 +395,145 @@ public class MpSpectate : MonoBehaviour
         if (dot == null) return;
         dot.gameObject.SetActive(false);
         crosshairHidden = true;
+    }
+
+    private void RememberCameraRest(Camera cam)
+    {
+        MpDowned downed = GetComponent<MpDowned>();
+        if (downed != null && downed.TryCameraRest(out camRestPos, out camRestRot))
+        {
+            hasCamRest = true;
+            return;
+        }
+        if (cam == null) return;
+        camRestPos = cam.transform.localPosition;
+        camRestRot = cam.transform.localRotation;
+        hasCamRest = true;
+    }
+
+    // Stop watching without the death screen. The body is about to be replaced, or revived in place.
+    private void DetachForRevive()
+    {
+        spectating = false;
+        ending = true;
+        Unhook();
+        if (orbit != null) orbit.enabled = false;
+        if (current == this) current = null;
+    }
+
+    private void FinishStationRevive(PlayerStats s)
+    {
+        spectating = false;
+        ending = true;
+        FullyDead = false;
+        PendingStationRevive = false;
+        Unhook();
+        if (orbit != null) orbit.enabled = false;
+        if (current == this) current = null;
+
+        s.isDead = false;
+        int max = Mathf.Max(1, PlayerStats.maxPlayerHealth);
+        PlayerStats.currentPlayerHealth = max;
+
+        if (controller == null) controller = GetComponent<FirstPersonController>();
+        if (controller != null) controller.enabled = true;
+        Behaviour gun = GetComponent<PlayerShooting>();
+        if (gun != null) gun.enabled = true;
+
+        FirstPersonHands hands = GetComponent<FirstPersonHands>();
+        if (hands != null)
+        {
+            hands.enabled = true;
+            foreach (FirstPersonHand hand in GetComponentsInChildren<FirstPersonHand>(true))
+                if (hand != null) hand.gameObject.SetActive(true);
+        }
+
+        CrosshairHUD cross = FindAnyObjectByType<CrosshairHUD>();
+        if (cross != null)
+        {
+            Transform dot = cross.transform.Find("Crosshair_Dot");
+            if (dot != null) dot.gameObject.SetActive(true);
+        }
+
+        Camera cam = GetComponentInChildren<Camera>(true);
+        if (cam != null)
+        {
+            if (hasCamRest)
+            {
+                cam.transform.localPosition = camRestPos;
+                cam.transform.localRotation = camRestRot;
+            }
+            cam.enabled = true;
+            AudioListener listener = cam.GetComponent<AudioListener>();
+            if (listener != null) listener.enabled = true;
+            // Spectate turns the view-model renderers off. Bring the gun and hands back.
+            Renderer[] view = cam.GetComponentsInChildren<Renderer>(true);
+            for (int i = 0; i < view.Length; i++)
+                if (view[i] != null) view[i].enabled = true;
+        }
+
+        Transform spawn = FindReviveSpawn();
+        if (spawn != null)
+        {
+            reviveSnapPos = spawn.position;
+            reviveSnapRot = spawn.rotation;
+            reviveSnapFrames = 3;
+            SnapTo(reviveSnapPos, reviveSnapRot);
+        }
+
+        Transform canvas = transform.Find("MP_Spectate_Canvas");
+        if (canvas != null) Destroy(canvas.gameObject);
+        if (hud != null) { Destroy(hud); hud = null; }
+
+        Cursor.lockState = CursorLockMode.Locked;
+        Cursor.visible = false;
+        ShipCinematics.GrantInvulnerability(2f);
+    }
+
+    private void SnapTo(Vector3 pos, Quaternion rot)
+    {
+        if (body == null) body = GetComponent<Rigidbody>();
+        CharacterController cc = GetComponent<CharacterController>();
+        bool ccWasOn = cc != null && cc.enabled;
+        if (ccWasOn) cc.enabled = false;
+        transform.SetPositionAndRotation(pos, rot);
+        if (body != null)
+        {
+            body.position = pos;
+            body.rotation = rot;
+            if (!body.isKinematic)
+            {
+                body.linearVelocity = Vector3.zero;
+                body.angularVelocity = Vector3.zero;
+            }
+        }
+        Physics.SyncTransforms();
+        if (ccWasOn) cc.enabled = true;
+    }
+
+    /// <summary>ReviveSpawn / RevivedSpawn, the empty the station revive places a player on.</summary>
+    public static Transform FindReviveSpawn()
+    {
+        return FindNamed("ReviveSpawn", "RevivedSpawn", "ReviveSpawnPoint", "Revive Spawn", "Revived Spawn");
+    }
+
+    /// <summary>The revive station model on the hub ship.</summary>
+    public static Transform FindReviveStation()
+    {
+        return FindNamed("ReviveStation", "Revive Station");
+    }
+
+    private static Transform FindNamed(params string[] names)
+    {
+        Transform[] all = FindObjectsByType<Transform>(FindObjectsInactive.Exclude);
+        for (int i = 0; i < all.Length; i++)
+        {
+            if (all[i] == null) continue;
+            for (int n = 0; n < names.Length; n++)
+                if (string.Equals(all[i].name, names[n], System.StringComparison.OrdinalIgnoreCase))
+                    return all[i];
+        }
+        return null;
     }
 
     private void OnDestroy()

@@ -20,6 +20,14 @@ public class MpDowned : MonoBehaviour
     public static bool IsDown => current != null && current.down;
     public static float BleedOutLeft => current != null ? current.bleedLeft : 0f;
 
+    /// <summary>Camera pose from before this player fell over, so a station revive can put their eyes back.</summary>
+    public bool TryCameraRest(out Vector3 localPos, out Quaternion localRot)
+    {
+        localPos = camPos;
+        localRot = camRot;
+        return cam != null;
+    }
+
     private static MpDowned current;
 
     private PlayerStats stats;
