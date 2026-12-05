@@ -163,6 +163,7 @@ namespace ProceduralDungeons
             }
 
             CloseUnusedConnections(layout);
+            SeparateOverlappingSeams(depths);
 
             // Spawn enemies after all rooms have been generated.
             foreach (Vector2Int position in orderedPositions)
@@ -586,6 +587,118 @@ namespace ProceduralDungeons
             }
 
             return direction;
+        }
+
+        // Rooms and the corridors between them share floor and wall faces. Coplanar faces
+        // flicker (z-fighting). Drop a piece that has clearly crossed into the next room,
+        // and nudge a thin overlap off the shared plane.
+        private void SeparateOverlappingSeams(Dictionary<Vector2Int, int> depths)
+        {
+            if (spawnedRooms.Count < 2) return;
+
+            int dropped = 0;
+            int nudged = 0;
+            var cells = new List<Vector2Int>(spawnedRooms.Keys);
+            foreach (Vector2Int cell in cells)
+            {
+                foreach (DungeonDirection direction in Directions)
+                {
+                    Vector2Int neighbor = cell + DirectionOffset(direction);
+                    if (!spawnedRooms.ContainsKey(neighbor)) continue;
+                    // Each pair once.
+                    if (cell.x > neighbor.x || (cell.x == neighbor.x && cell.y > neighbor.y)) continue;
+                    SeparatePair(cell, neighbor, depths, ref dropped, ref nudged);
+                }
+            }
+
+            if (dropped > 0 || nudged > 0)
+                Debug.Log($"Dungeon seams: hid {dropped} overlapping pieces, shifted {nudged}.", this);
+        }
+
+        private void SeparatePair(Vector2Int a, Vector2Int b, Dictionary<Vector2Int, int> depths, ref int dropped, ref int nudged)
+        {
+            int depthA = depths != null && depths.TryGetValue(a, out int da) ? da : 0;
+            int depthB = depths != null && depths.TryGetValue(b, out int db) ? db : 0;
+
+            Vector2Int dropCell;
+            Vector2Int keepCell;
+            if (depthA < depthB) { dropCell = a; keepCell = b; }
+            else if (depthB < depthA) { dropCell = b; keepCell = a; }
+            else if (a.x < b.x || (a.x == b.x && a.y <= b.y)) { dropCell = a; keepCell = b; }
+            else { dropCell = b; keepCell = a; }
+
+            DungeonRoom dropRoom = spawnedRooms[dropCell];
+            DungeonRoom keepRoom = spawnedRooms[keepCell];
+            if (dropRoom == null || keepRoom == null) return;
+
+            Vector3 mid = (dropRoom.transform.position + keepRoom.transform.position) * 0.5f;
+            Vector3 intoKeep = keepRoom.transform.position - mid;
+            intoKeep.y = 0f;
+            if (intoKeep.sqrMagnitude < 0.01f) return;
+            intoKeep.Normalize();
+
+            MeshRenderer[] dropRenderers = dropRoom.GetComponentsInChildren<MeshRenderer>(false);
+            MeshRenderer[] keepRenderers = keepRoom.GetComponentsInChildren<MeshRenderer>(false);
+
+            foreach (MeshRenderer piece in dropRenderers)
+            {
+                if (piece == null || !piece.enabled) continue;
+                Bounds bounds = piece.bounds;
+                if (bounds.size.sqrMagnitude < 0.0001f) continue;
+                // A whole-room mesh overlaps its neighbor by a lot. Moving or hiding it would open a hole.
+                if (bounds.size.x > 18f && bounds.size.z > 18f) continue;
+
+                bool hits = false;
+                bool thin = false;
+                float bestVolume = 0f;
+                foreach (MeshRenderer other in keepRenderers)
+                {
+                    if (other == null || !other.enabled) continue;
+                    if (!Overlap(bounds, other.bounds, out float volume, out bool isThin)) continue;
+                    hits = true;
+                    if (isThin) thin = true;
+                    if (volume > bestVolume) bestVolume = volume;
+                }
+                if (!hits) continue;
+
+                float side = Vector3.Dot(bounds.center - mid, intoKeep);
+                float ownVolume = Mathf.Max(0.0001f, bounds.size.x * bounds.size.y * bounds.size.z);
+                bool crossedIntoNextRoom = side > 0.35f && (bestVolume > 0.2f || bestVolume > ownVolume * 0.3f);
+                if (crossedIntoNextRoom)
+                {
+                    piece.enabled = false;
+                    Collider[] cols = piece.GetComponents<Collider>();
+                    foreach (Collider col in cols) col.enabled = false;
+                    dropped++;
+                    continue;
+                }
+
+                if (!thin && side <= 0.05f) continue;
+
+                Vector3 away = -intoKeep;
+                Vector3 ext = bounds.extents;
+                Vector3 push = (ext.y < ext.x && ext.y < ext.z && ext.y < 0.35f)
+                    ? Vector3.up * 0.025f
+                    : away * 0.03f;
+                piece.transform.position += push;
+                nudged++;
+            }
+        }
+
+        private static bool Overlap(Bounds a, Bounds b, out float volume, out bool thin)
+        {
+            volume = 0f;
+            thin = false;
+            if (!a.Intersects(b)) return false;
+            Vector3 min = Vector3.Max(a.min, b.min);
+            Vector3 max = Vector3.Min(a.max, b.max);
+            Vector3 size = max - min;
+            if (size.x <= 0f || size.y <= 0f || size.z <= 0f) return false;
+            volume = size.x * size.y * size.z;
+            float smallest = Mathf.Min(size.x, Mathf.Min(size.y, size.z));
+            float area = volume / Mathf.Max(0.0001f, smallest);
+            thin = smallest < 0.2f && area > 0.35f;
+            return volume > 0.01f || thin;
         }
 
         private static Vector2Int DirectionOffset(DungeonDirection direction)

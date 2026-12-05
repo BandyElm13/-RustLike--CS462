@@ -6,11 +6,14 @@ using UnityEngine.UI;
 
 /// <summary>
 /// Multiplayer "downed" state for the LOCAL player. PlayerStats calls MpDowned.TryGoDown when health hits 0:
-///   - Solo, or no living teammate left in the session: returns false and the normal death screen runs (unchanged).
+///   - Solo: returns false and the normal death screen runs (unchanged).
+///   - Multiplayer, and nobody left can revive them: returns false. FinishDeath spectates
+///     anyone still in the fight, or plays the death screen and returns this same lobby.
 ///   - Otherwise the player falls over (camera drops to the floor and tips sideways, movement and gun off),
 ///     everyone gets a ping, and a living teammate can HOLD T next to them to revive them.
 ///   - Revived: back up with Revive Health % of max health and 2 s of invulnerability.
-///   - Nobody comes within Bleed Out Seconds, or EVERY player is down: the normal death screen runs.
+///   - Bleed-out with someone still in the fight: they stay in the mission and spectate.
+///   - The death screen runs only once every player is fully dead, then the same lobby opens again.
 /// PlayerStats.isDead stays true while downed, so enemies stop attacking and the hotbar/regen stop.
 /// </summary>
 public class MpDowned : MonoBehaviour
@@ -65,6 +68,7 @@ public class MpDowned : MonoBehaviour
         downTime = Time.time;
         bleedLeft = MpConfig.BleedOutSeconds;
         PlayerStats.currentPlayerHealth = 0;
+        MultiplayerSession.NoteDown();
 
         controller = GetComponent<FirstPersonController>();
         shooting = GetComponent<PlayerShooting>();
@@ -77,7 +81,6 @@ public class MpDowned : MonoBehaviour
         BuildOverlay();
 
         MultiplayerSession.ReviveReceived += OnRevive;
-        MultiplayerSession.AllDownReceived += OnAllDown;
         MultiplayerSession.SessionEnded += OnSessionEnded;
         MpToast.Show("YOU ARE DOWN - your team has been pinged", MpUi.Red, 4f, MultiplayerSession.Local?.Color, true);
     }
@@ -137,32 +140,33 @@ public class MpDowned : MonoBehaviour
         if (current == this) current = null;
     }
 
-    private void OnAllDown()
-    {
-        if (!down) return;
-        MpToast.Show("EVERYONE IS DOWN", MpUi.Red, 3f);
-        Finish();
-    }
-
     private void OnSessionEnded(string reason)
     {
-        if (down) Finish(); // nobody left to revive you
+        if (!down) return;
+        down = false;
+        Unhook();
+        if (current == this) current = null;
+        if (overlay != null) Destroy(overlay.gameObject);
+        // Credits (or a wipe already in progress) own the screen. A real disconnect still uses the death scene.
+        if (EndCreditsDirector.EndingRunning) return;
+        finishDeath?.Invoke();
     }
 
-    // Normal death (PlayerStats' original death: death screen).
+    // Bleed-out. Someone still in the fight: spectate them. The whole crew is gone: death screen, then the lobby.
     private void Finish()
     {
         if (!down) return;
         down = false;
         Unhook();
         if (current == this) current = null;
-        finishDeath?.Invoke();
+        if (overlay != null) Destroy(overlay.gameObject);
+        if (MultiplayerSession.InGame) MultiplayerSession.NotifyLocalFullyDead();
+        else finishDeath?.Invoke();
     }
 
     private void Unhook()
     {
         MultiplayerSession.ReviveReceived -= OnRevive;
-        MultiplayerSession.AllDownReceived -= OnAllDown;
         MultiplayerSession.SessionEnded -= OnSessionEnded;
     }
 

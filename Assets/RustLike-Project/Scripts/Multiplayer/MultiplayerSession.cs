@@ -27,6 +27,8 @@ public class MpPlayer
     public bool Downed, Dead;
     public float BleedOutLeft;
     public int Score;                 // this player's share of the team score
+    public int Downs;                 // times they went down this run
+    public int Revives;               // teammates they brought back up this run
     public bool OwnsCombat;           // runs the shared enemies / waves in their scene (MpEnemySync)
     public bool Paused;               // has the pause menu open (enemies leave them alone; team panel says PAUSED)
 
@@ -45,6 +47,8 @@ public enum MpHubKind { Travel = 0, Land = 1 }
 ///   Host:  Host(name, password, port)   Join: Join(name, address, port, password)
 ///   Lobby: SetReady, SendChat, LaunchMission (host, when everyone is ready), Leave
 ///   Game:  player states (15/s), hub travel/land commands, revives, shared score.
+/// A full wipe does not close the session: the death screen plays, then everyone is back in this lobby.
+/// The session closes when the crew finishes the end credits (score 5000) or someone leaves.
 /// Solo play never touches any of this (IsActive stays false).
 /// </summary>
 [DefaultExecutionOrder(-200)]
@@ -75,6 +79,8 @@ public class MultiplayerSession : MonoBehaviour
     public static event Action<int> ReviveReceived;        // reviver id (sent to the downed player)
     public static event Action AllDownReceived;
     public static event Action<MpPlayer, string> PlayerEvent; // "down", "up", "dead", "joined", "left"
+    /// <summary>True after a crew wipe, until the main menu lobby has shown the "ready up again" line.</summary>
+    public static bool HasWipeReturn { get; private set; }
     public static event Action<int, MpReader> CombatReceived; // (from player id, data) for MpEnemySync
 
     public static MpPlayer Find(int id)
@@ -99,6 +105,7 @@ public class MultiplayerSession : MonoBehaviour
     private static void ResetStatics()
     {
         Instance = null;
+        HasWipeReturn = false;
         LobbyChanged = null; ChatLine = null; SessionEnded = null; JoinFailed = null; CombatReceived = null;
         HubCommand = null; ReviveReceived = null; AllDownReceived = null; PlayerEvent = null;
     }
@@ -124,13 +131,16 @@ public class MultiplayerSession : MonoBehaviour
     private int port;
     private int departedScore;   // score of players who left mid-game (stays in the team total)
     private int lastShownScore;
+    private bool wiping;              // crew wipe is already in progress
+    private bool localDeathHandled;   // this machine has already gone fully dead this run
+    private bool victoryClose;        // Leave() is the end-credits close, not the host quitting
 
     // host
     private MpServer server;
     private readonly Dictionary<int, MpLink> clients = new Dictionary<int, MpLink>(); // by player id
     private readonly Dictionary<int, MpLink> pending = new Dictionary<int, MpLink>(); // not yet said Hello
     private readonly MpLanDiscovery beacon = new MpLanDiscovery();
-    private float nextBeacon, nextAllDownCheck, allDownCooldown;
+    private float nextBeacon, nextAllDownCheck;
 
     // client
     private MpLink hostConn;
@@ -173,7 +183,9 @@ public class MultiplayerSession : MonoBehaviour
 
         if (scene.name == MpConfig.MainMenuScene)
         {
-            // Back at the main menu from a game (quit from pause, or after the death screen): leave the session.
+            // Quit from the pause menu still closes the session. A crew wipe comes back here as a lobby
+            // (phase is already Lobby), and the end credits close the session before this load.
+            MpRunReport.Clear();
             if (phase == MpPhase.Game) Leave();
             new GameObject("Multiplayer Menu").AddComponent<MpMainMenu>();
             return;
@@ -276,10 +288,24 @@ public class MultiplayerSession : MonoBehaviour
     private void Leave()
     {
         if (phase == MpPhase.None) return;
-        if (isHost) Broadcast(new MpWriter(MpMsg.Ended).Str("The host closed the game.").ToArray());
+        if (isHost)
+        {
+            string why = victoryClose ? "Mission complete." : "The host closed the game.";
+            Broadcast(new MpWriter(MpMsg.Ended).Str(why).ToArray());
+        }
+        victoryClose = false;
         ShutdownNetwork();
         ResetSession();
         LobbyChanged?.Invoke();
+    }
+
+    /// <summary>End credits finished: close the session so each player can continue from the main menu.</summary>
+    public static void CloseAfterCredits()
+    {
+        MultiplayerSession s = Instance;
+        if (s == null || s.phase == MpPhase.None) return;
+        s.victoryClose = true;
+        s.Leave();
     }
 
     private void ShutdownNetwork()
@@ -306,17 +332,28 @@ public class MultiplayerSession : MonoBehaviour
         password = "";
         status = "";
         viaSteam = false;
+        wiping = false;
+        localDeathHandled = false;
+        HasWipeReturn = false;
+        MpSpectate.End();
         while (clientInbox.TryDequeue(out _)) { }
     }
 
     private void EndFromHost(string reason)
     {
         bool wasGame = phase == MpPhase.Game;
+        bool spectating = MpSpectate.IsSpectating;
+        bool credits = EndCreditsDirector.EndingRunning;
+        bool victory = reason != null && reason.StartsWith("Mission complete");
         ShutdownNetwork();
         ResetSession();
         LobbyChanged?.Invoke();
         SessionEnded?.Invoke(reason);
-        MpToast.Show(wasGame ? reason + " You're playing solo now." : reason, HoloPanel.Orange, 6f);
+        // Credits keep rolling on this machine; the menu after them is the continue.
+        if (!credits)
+            MpToast.Show(victory ? reason : wasGame ? reason + " You're playing solo now." : reason, HoloPanel.Orange, 6f);
+        if (spectating && !credits && SceneManager.GetActiveScene().name != MpConfig.DeathScene)
+            SceneManager.LoadScene(MpConfig.DeathScene);
     }
 
     // ------------------------------------------------------------------ lobby actions
@@ -358,7 +395,12 @@ public class MultiplayerSession : MonoBehaviour
     private void StartMission(int seed, string scene)
     {
         phase = MpPhase.Game;
-        foreach (MpPlayer p in players) { p.Score = 0; p.Downed = false; p.Dead = false; p.HasState = false; }
+        wiping = false;
+        localDeathHandled = false;
+        HasWipeReturn = false;
+        MpSpectate.End();
+        MpRunReport.Clear();
+        foreach (MpPlayer p in players) { p.Score = 0; p.Downs = 0; p.Revives = 0; p.Downed = false; p.Dead = false; p.HasState = false; }
         departedScore = 0;
         lastShownScore = 0;
 
@@ -472,13 +514,14 @@ public class MultiplayerSession : MonoBehaviour
 
         if (phase == MpPhase.Game)
         {
+            RunTimer.Tick(Time.deltaTime); // keeps going after this player is down or spectating
             UpdateTeamScore();
             if (Time.unscaledTime >= nextSend)
             {
                 nextSend = Time.unscaledTime + 1f / MpConfig.SendRate;
                 SendLocalState();
             }
-            if (isHost && Time.unscaledTime >= nextAllDownCheck) { nextAllDownCheck = Time.unscaledTime + 0.5f; CheckAllDown(); }
+            if (isHost && Time.unscaledTime >= nextAllDownCheck) { nextAllDownCheck = Time.unscaledTime + 0.5f; CheckAllFullyDead(); }
         }
     }
 
@@ -557,11 +600,13 @@ public class MultiplayerSession : MonoBehaviour
                     HostChat(from, r.Str());
                     break;
                 case MpMsg.State:
+                    if (phase != MpPhase.Game) break; // a packet still in flight after the wipe must not dirty the lobby
                     ReadState(from, r);
                     BroadcastExcept(e.ConnId, WriteState(from));
                     break;
                 case MpMsg.HubCmd:
                 {
+                    if (phase != MpPhase.Game) break;
                     r.Int(); // claimed id: use the real one
                     MpHubKind kind = (MpHubKind)r.Int();
                     string planet = r.Str();
@@ -571,11 +616,13 @@ public class MultiplayerSession : MonoBehaviour
                     break;
                 }
                 case MpMsg.Revive:
+                    if (phase != MpPhase.Game) break;
                     r.Int();
                     RouteRevive(from.Id, r.Int());
                     break;
                 case MpMsg.Combat:
                 {
+                    if (phase != MpPhase.Game) break;
                     if (r.Int() != from.Id) break; // must be from the sender itself
                     int to = r.Int();
                     if (to == -1) { BroadcastExcept(e.ConnId, e.Data); RaiseCombat(from.Id, r); }
@@ -666,22 +713,112 @@ public class MultiplayerSession : MonoBehaviour
         foreach (var kv in clients) if (kv.Key != id) kv.Value.Send(msg);
     }
 
-    // Everyone is down or dead (and someone is still waiting): normal game over for all.
-    private void CheckAllDown()
+    // Death screen only once every player is fully dead (bled out or no one left to revive them).
+    // Someone still up, or still on their bleed timer, keeps the mission going.
+    private void CheckAllFullyDead()
     {
-        if (Time.unscaledTime < allDownCooldown) return;
-        bool anyDowned = false;
+        if (phase != MpPhase.Game || wiping || players.Count == 0) return;
+        foreach (MpPlayer p in players)
+            if (!IsFullyDead(p)) return;
+        BeginWipe();
+    }
+
+    private bool IsFullyDead(MpPlayer p)
+    {
+        if (p == null) return false;
+        if (p.Id == localId)
+            return MpSpectate.IsSpectating || (p.Dead && !MpDowned.IsDown);
+        return p.HasState && p.Dead && !p.Downed;
+    }
+
+    private bool OthersWatchable()
+    {
         foreach (MpPlayer p in players)
         {
-            bool down = p.Id == localId ? MpDowned.IsDown : p.Downed;
-            bool dead = p.Id == localId ? SceneManager.GetActiveScene().name == MpConfig.DeathScene : p.Dead;
-            if (!down && !dead) return; // someone can still revive
-            if (down) anyDowned = true;
+            if (p.Id == localId) continue;
+            if (!IsFullyDead(p)) return true;
         }
-        if (!anyDowned) return;
-        allDownCooldown = Time.unscaledTime + 3f;
-        Broadcast(new MpWriter(MpMsg.AllDown).ToArray());
-        AllDownReceived?.Invoke();
+        return false;
+    }
+
+    /// <summary>This machine's player just fully died (bleed-out, or no teammate left to pick them up).</summary>
+    public static void NotifyLocalFullyDead() => Instance?.NotifyDead();
+
+    /// <summary>Count a down for the death-screen crew list. The owner counts it; state messages copy the total.</summary>
+    public static void NoteDown()
+    {
+        MpPlayer me = Local;
+        if (me != null) me.Downs++;
+    }
+
+    /// <summary>Count a revive this player just finished.</summary>
+    public static void NoteRevive()
+    {
+        MpPlayer me = Local;
+        if (me != null) me.Revives++;
+    }
+
+    public static bool ConsumeWipeReturn()
+    {
+        if (!HasWipeReturn) return false;
+        HasWipeReturn = false;
+        return true;
+    }
+
+    private void NotifyDead()
+    {
+        if (phase != MpPhase.Game || localDeathHandled) return;
+        localDeathHandled = true;
+        MpPlayer me = Local;
+        if (me != null) { me.Dead = true; me.Downed = false; me.Health = 0; me.BleedOutLeft = 0f; }
+        MpSpectate.FreezeBody();
+        bool watch = OthersWatchable();
+        if (watch || !isHost) MpSpectate.Begin();
+        SendLocalState();
+        if (!watch && isHost) BeginWipe();
+    }
+
+    private void BeginWipe()
+    {
+        if (wiping || phase != MpPhase.Game) return;
+        wiping = true;
+        MpRunReport.Capture(players, departedScore, RunTimer.Elapsed);
+        byte[] wipe = MpRunReport.ToMessage();
+        foreach (MpPlayer p in players) p.Ready = false;
+        BroadcastLobby();
+        Broadcast(wipe);
+        EnterLobbyAfterWipe();
+    }
+
+    // Same lobby, same crew. The death screen plays first; when it finishes, the main menu opens onto this lobby.
+    private void EnterLobbyAfterWipe()
+    {
+        phase = MpPhase.Lobby;
+        status = "In lobby";
+        wiping = false;
+        localDeathHandled = false;
+        HasWipeReturn = true;
+        departedScore = 0;
+        lastShownScore = 0;
+        foreach (MpPlayer p in players)
+        {
+            p.Score = 0;
+            p.Downs = 0;
+            p.Revives = 0;
+            p.Ready = false;
+            p.Downed = false;
+            p.Dead = false;
+            p.HasState = false;
+        }
+        EnemyStats.currentScore = 0;
+        MpSpectate.End();
+        Time.timeScale = 1f;
+        AudioListener.pause = false;
+        Cursor.lockState = CursorLockMode.None;
+        Cursor.visible = true;
+        if (SceneManager.GetActiveScene().name != MpConfig.DeathScene)
+            SceneManager.LoadScene(MpConfig.DeathScene);
+        LobbyChanged?.Invoke();
     }
 
     // ------------------------------------------------------------------ client receive
@@ -719,6 +856,7 @@ public class MultiplayerSession : MonoBehaviour
                 }
                 case MpMsg.State:
                 {
+                    if (phase != MpPhase.Game) break;
                     int id = r.Int();
                     MpPlayer p = Find(id);
                     if (p != null && id != localId) ReadState(p, r);
@@ -726,6 +864,7 @@ public class MultiplayerSession : MonoBehaviour
                 }
                 case MpMsg.HubCmd:
                 {
+                    if (phase != MpPhase.Game) break;
                     int from = r.Int();
                     MpHubKind kind = (MpHubKind)r.Int();
                     string planet = r.Str();
@@ -735,16 +874,23 @@ public class MultiplayerSession : MonoBehaviour
                 }
                 case MpMsg.Revive:
                 {
+                    if (phase != MpPhase.Game) break;
                     int reviver = r.Int();
                     int target = r.Int();
                     if (target == localId) ReviveReceived?.Invoke(reviver);
                     break;
                 }
                 case MpMsg.AllDown:
+                    if (phase != MpPhase.Game) break;
                     AllDownReceived?.Invoke();
+                    break;
+                case MpMsg.Wipe:
+                    MpRunReport.Read(r);
+                    EnterLobbyAfterWipe();
                     break;
                 case MpMsg.Combat:
                 {
+                    if (phase != MpPhase.Game) break;
                     int from = r.Int();
                     r.Int(); // to: the host only sends us what's for us or everyone
                     if (from != localId) RaiseCombat(from, r);
@@ -795,8 +941,9 @@ public class MultiplayerSession : MonoBehaviour
 
         string scene = SceneManager.GetActiveScene().name;
         me.Scene = scene;
-        me.Dead = scene == MpConfig.DeathScene;
-        me.Downed = MpDowned.IsDown;
+        // Keep a death we already recorded. Spectate.Begin can land a moment after NotifyDead.
+        me.Dead = (me.Dead && !MpDowned.IsDown) || MpSpectate.IsSpectating || scene == MpConfig.DeathScene;
+        me.Downed = MpDowned.IsDown && !me.Dead;
         me.BleedOutLeft = MpDowned.BleedOutLeft;
         me.Health = Mathf.Max(0, PlayerStats.currentPlayerHealth);
         me.MaxHealth = Mathf.Max(1, PlayerStats.maxPlayerHealth);
@@ -822,7 +969,8 @@ public class MultiplayerSession : MonoBehaviour
     private static byte[] WriteState(MpPlayer p)
     {
         return new MpWriter(MpMsg.State).Int(p.Id).Str(p.Scene).Bool(p.ShipFrame).Vec(p.Position).Rot(p.Rotation)
-            .Int(p.Health).Int(p.MaxHealth).Bool(p.Downed).Bool(p.Dead).Float(p.BleedOutLeft).Int(p.Score).Bool(p.OwnsCombat).Bool(p.Paused).ToArray();
+            .Int(p.Health).Int(p.MaxHealth).Bool(p.Downed).Bool(p.Dead).Float(p.BleedOutLeft).Int(p.Score).Bool(p.OwnsCombat).Bool(p.Paused)
+            .Int(p.Downs).Int(p.Revives).ToArray();
     }
 
     // Host reads straight from the client (no id first); clients read after the id.
@@ -842,12 +990,18 @@ public class MultiplayerSession : MonoBehaviour
         p.Score = r.Int();
         p.OwnsCombat = r.Bool();
         p.Paused = r.Bool();
+        p.Downs = r.Int();
+        p.Revives = r.Int();
         p.HasState = true;
 
         if (!had) return;
         if (p.Downed && !wasDown) PlayerEvent?.Invoke(p, "down");
         else if (!p.Downed && wasDown && !p.Dead) PlayerEvent?.Invoke(p, "up");
-        if (p.Dead && !wasDead) PlayerEvent?.Invoke(p, "dead");
+        if (p.Dead && !wasDead)
+        {
+            PlayerEvent?.Invoke(p, "dead");
+            if (isHost) CheckAllFullyDead();
+        }
     }
 
     // Team score: every kill anyone makes adds up. Each player sends their own share; everyone shows the sum.
@@ -894,7 +1048,7 @@ public class MultiplayerSession : MonoBehaviour
 public static class MpConfig
 {
     public const int MaxPlayers = 4;
-    public const int ProtocolVersion = 3; // 3: State carries Paused; Combat sub 10 = shots
+    public const int ProtocolVersion = 4; // 4: State carries Downs and Revives; Wipe returns the crew to the lobby
 
     public static int Port = 7777;
     public static int DiscoveryPort = 47777;

@@ -17,6 +17,13 @@ public class MpRemoteAvatar : MonoBehaviour
     private Transform visual;
     private Transform beam;
     private Renderer beamRenderer;
+    private Transform bean;
+    private Renderer beanCore;
+    private Renderer beanShell;
+    private Transform beanRing;
+    private Light beanLight;
+    private float beanTime;
+    private Color beanColor;
     private TextMeshPro label;
     private Vector3 targetPos;
     private Quaternion targetRot = Quaternion.identity;
@@ -51,6 +58,7 @@ public class MpRemoteAvatar : MonoBehaviour
 
         // finder beam (only while downed)
         beam = Part(PrimitiveType.Cylinder, new Vector3(0f, 25f, 0f), new Vector3(0.18f, 25f, 0.18f), color, transform).transform;
+        BuildBean(color);
         beamRenderer = beam.GetComponent<Renderer>();
         beamRenderer.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
         beam.gameObject.SetActive(false);
@@ -126,8 +134,115 @@ public class MpRemoteAvatar : MonoBehaviour
         {
             Downed = downed;
             beam.gameObject.SetActive(downed);
+            if (bean != null)
+            {
+                bean.gameObject.SetActive(downed);
+                if (downed) beanTime = Time.time;
+            }
             label.text = downed ? playerName + "\n<color=#FF4A3A>DOWN - hold " + MpConfig.ReviveKey + "</color>" : playerName;
         }
+    }
+
+    // The life-bean lifts out of a downed suit: amber core in their slot colour, a soft shell, a ring.
+    // It pulses instead of sitting as a flat primitive.
+    private void BuildBean(Color slot)
+    {
+        beanColor = Color.Lerp(slot, new Color(1f, 0.54f, 0.08f), 0.45f);
+        GameObject root = new GameObject("LifeBean");
+        bean = root.transform;
+        bean.SetParent(transform, false);
+        bean.localPosition = new Vector3(0f, 0.35f, 0.05f);
+
+        GameObject core = GameObject.CreatePrimitive(PrimitiveType.Capsule);
+        Strip(core);
+        core.transform.SetParent(bean, false);
+        core.transform.localScale = new Vector3(0.34f, 0.16f, 0.26f);
+        beanCore = core.GetComponent<Renderer>();
+        PaintLit(beanCore, beanColor, 1.6f);
+
+        GameObject shell = GameObject.CreatePrimitive(PrimitiveType.Sphere);
+        Strip(shell);
+        shell.transform.SetParent(bean, false);
+        shell.transform.localScale = Vector3.one * 0.55f;
+        beanShell = shell.GetComponent<Renderer>();
+        Material glow = PlanetModKit.MakeFxMaterial(true, new Color(beanColor.r, beanColor.g, beanColor.b, 0.45f), null, true, 3000);
+        if (glow != null && beanShell != null) beanShell.sharedMaterial = glow;
+
+        GameObject ring = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
+        Strip(ring);
+        ring.name = "BeanRing";
+        ring.transform.SetParent(bean, false);
+        ring.transform.localScale = new Vector3(0.9f, 0.012f, 0.9f);
+        beanRing = ring.transform;
+        PaintLit(ring.GetComponent<Renderer>(), beanColor, 2.2f);
+
+        GameObject lightGo = new GameObject("BeanLight");
+        lightGo.transform.SetParent(bean, false);
+        beanLight = lightGo.AddComponent<Light>();
+        beanLight.type = LightType.Point;
+        beanLight.shadows = LightShadows.None;
+        beanLight.range = 4.5f;
+        beanLight.intensity = 1.1f;
+        beanLight.color = beanColor;
+
+        bean.gameObject.SetActive(false);
+    }
+
+    private static void Strip(GameObject g)
+    {
+        Collider col = g.GetComponent<Collider>();
+        if (col != null) DestroyImmediate(col);
+    }
+
+    private static void PaintLit(Renderer r, Color c, float emission)
+    {
+        if (r == null) return;
+        if (litShader == null) litShader = Shader.Find("Universal Render Pipeline/Lit");
+        Material m = litShader != null ? new Material(litShader) : r.material;
+        m.color = c;
+        if (m.HasProperty("_BaseColor")) m.SetColor("_BaseColor", c);
+        if (m.HasProperty("_EmissionColor"))
+        {
+            m.EnableKeyword("_EMISSION");
+            m.SetColor("_EmissionColor", c * emission);
+            m.globalIlluminationFlags = MaterialGlobalIlluminationFlags.RealtimeEmissive;
+        }
+        if (m.HasProperty("_Smoothness")) m.SetFloat("_Smoothness", 0.72f);
+        if (m.HasProperty("_Metallic")) m.SetFloat("_Metallic", 0.12f);
+        r.sharedMaterial = m;
+    }
+
+    private void AnimateBean()
+    {
+        if (bean == null) return;
+        float age = Time.time - beanTime;
+        float rise = 1f - Mathf.Pow(1f - Mathf.Clamp01(age / 0.7f), 3f);
+        float bob = Mathf.Sin(Time.time * 3.1f) * 0.07f;
+        bean.localPosition = new Vector3(0f, Mathf.Lerp(0.25f, 1.65f, rise) + bob, 0.08f);
+        bean.Rotate(0f, 36f * Time.deltaTime, 0f, Space.Self);
+
+        float pulse = 0.5f + 0.5f * Mathf.Sin(Time.time * 5.4f);
+        float scale = 1f + 0.14f * pulse;
+        bean.localScale = new Vector3(scale, 0.92f + 0.1f * pulse, scale);
+
+        if (beanCore != null)
+        {
+            Color glow = beanColor * Mathf.Lerp(1.1f, 2.6f, pulse);
+            Material m = beanCore.material;
+            if (m.HasProperty("_EmissionColor")) m.SetColor("_EmissionColor", glow);
+        }
+        if (beanShell != null)
+        {
+            Color c = beanColor;
+            c.a = Mathf.Lerp(0.22f, 0.6f, pulse);
+            PlanetModKit.SetTint(beanShell.sharedMaterial, c);
+        }
+        if (beanRing != null)
+        {
+            float ringScale = Mathf.Lerp(0.75f, 1.35f, pulse);
+            beanRing.localScale = new Vector3(ringScale, 0.012f, ringScale);
+        }
+        if (beanLight != null) beanLight.intensity = Mathf.Lerp(0.45f, 1.8f, pulse);
     }
 
     private void LateUpdate()
@@ -152,6 +267,7 @@ public class MpRemoteAvatar : MonoBehaviour
             m.color = c;
             if (m.HasProperty("_BaseColor")) m.SetColor("_BaseColor", c);
         }
+        if (Downed) AnimateBean();
 
         // name faces the camera
         Camera cam = MpGameScene.ViewCamera;

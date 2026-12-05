@@ -313,7 +313,12 @@ public class MpMainMenu : MonoBehaviour
             hostSteam.text = MpSteam.Available ? "Steam is running" : "<alpha=#99>Steam is not running, launch Steam to create a lobby";
             if (hostName.text.Trim().Length == 0) hostName.text = DefaultName();
         }
-        if (v == View.Lobby) RefreshLobby();
+        if (v == View.Lobby)
+        {
+            RefreshLobby();
+            if (MultiplayerSession.ConsumeWipeReturn())
+                OnChat(MultiplayerSession.Sys("Back in the lobby. Ready up to run it again."));
+        }
         if (v == View.None) chatLines.Clear();
     }
 

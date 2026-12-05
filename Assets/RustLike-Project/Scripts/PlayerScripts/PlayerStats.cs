@@ -63,6 +63,15 @@ public class PlayerStats : MonoBehaviour
 
     void Start()
     {
+        // A spectator following someone into this scene must not spawn as a second living player.
+        if (MpSpectate.IsSpectating)
+        {
+            isDead = true;
+            currentPlayerHealth = 0;
+            gameObject.SetActive(false);
+            return;
+        }
+
         // Automatically resets player health to full whenever you press Start/Play
         maxPlayerHealth = Mathf.Max(1, maxHealth);
         currentPlayerHealth = maxPlayerHealth;
@@ -75,7 +84,7 @@ public class PlayerStats : MonoBehaviour
 
     public void takeDamage(int amount)
     {
-        if (isDead) return;
+        if (isDead || MpSpectate.IsSpectating) return;
         if (ShipCinematics.PlayerInvulnerable) return; // no damage during ship take-off/landing/travel (HubScripts)
         if (PauseMenu.MpPaused) return;                // multiplayer pause: the world runs on, but you're safe
 
@@ -195,11 +204,19 @@ public class PlayerStats : MonoBehaviour
         FinishDeath();
     }
 
-    // The normal death: death screen. (Multiplayer calls this too, when nobody revives you in time.)
+    // Solo: the death screen. Multiplayer: spectate if anyone is still up, otherwise the crew wipe
+    // (death screen, then the same lobby). The session itself is not closed here.
     private void FinishDeath()
     {
         isDead = true;
         Debug.Log("Player died! Loading " + gameOverScene);
+
+        if (MultiplayerSession.InGame)
+        {
+            // The run keeps going until the whole crew is dead. The death screen stops the clock.
+            MultiplayerSession.NotifyLocalFullyDead();
+            return;
+        }
 
         // Freeze the run time so the death screen shows how long this run lasted.
         RunTimer.Stop();

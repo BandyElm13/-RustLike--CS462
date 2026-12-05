@@ -211,6 +211,7 @@ public class MpGameScene : MonoBehaviour
 
         if (k >= 1f)
         {
+            MultiplayerSession.NoteRevive();
             MultiplayerSession.SendRevive(target.PlayerId);
             MpToast.Show("You revived " + (p != null ? p.RichName : "a teammate"), HoloPanel.Bright, 3f, p?.Color);
             holdTime = 0f;

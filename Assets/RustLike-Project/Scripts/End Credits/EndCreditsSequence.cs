@@ -344,6 +344,8 @@ public class EndCreditsSequence : MonoBehaviour
 
         string menu = director != null ? director.MainMenuScene : "Main Menu";
         if (director != null) director.PrepareLeave();
+        // Winning the run closes the multiplayer session. Everyone finishes the credits, then continues from the menu.
+        if (MultiplayerSession.IsActive) MultiplayerSession.CloseAfterCredits();
         if (Application.CanStreamedLevelBeLoaded(menu))
         {
             SceneManager.LoadScene(menu);

@@ -98,6 +98,25 @@ public class DeathSequence : MonoBehaviour
         if (scoreText != null)
             scoreText.text = string.Format(scoreFormat, EnemyStats.currentScore.ToString("D3"));
 
+        // Multiplayer wipe only: the whole crew, each player's score, downs and revives.
+        // Solo never fills MpRunReport, so this block does not run and the screen stays as it was.
+        if (MpRunReport.Active)
+        {
+            if (timeAliveText != null)
+                timeAliveText.text = string.Format(timeAliveFormat, RunTimer.Format(MpRunReport.TimeAlive));
+            if (scoreText != null)
+            {
+                scoreText.text = MpRunReport.Board();
+                scoreText.fontSize = 34f;
+                scoreText.lineSpacing = 6f;
+                scoreText.textWrappingMode = TextWrappingModes.Normal;
+                scoreText.overflowMode = TextOverflowModes.Overflow;
+                RectTransform rect = scoreText.rectTransform;
+                rect.sizeDelta = new Vector2(1000f, 400f);
+                rect.anchoredPosition = new Vector2(rect.anchoredPosition.x, -280f);
+            }
+        }
+
         SetAlpha(youDiedText, 0f);
         SetAlpha(timeAliveText, 0f);
         SetAlpha(scoreText, 0f);
@@ -186,7 +205,7 @@ public class DeathSequence : MonoBehaviour
         yield return new WaitForSecondsRealtime(scoreDelay);
         yield return Fade(new[] { scoreText }, 0f, 1f, scoreFadeDuration);
 
-        yield return new WaitForSecondsRealtime(holdDuration);
+        yield return new WaitForSecondsRealtime(holdDuration + (MpRunReport.Active ? 4f : 0f));
 
         // Music fades out together with the text.
         if (fadeMusicWithText)
