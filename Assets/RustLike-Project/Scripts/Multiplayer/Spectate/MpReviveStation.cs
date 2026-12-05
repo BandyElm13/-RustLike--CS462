@@ -8,16 +8,12 @@ using UnityEngine.UI;
 /// <summary>
 /// Hub revive station. A living player walks up to the ReviveStation on the ship, holds Interact,
 /// and pays MpConfig.StationReviveCost from the team score to bring one fully dead teammate back
-/// at ReviveSpawn. The popup matches the other HUD housings: "Revive [name]", the cost, and the hold line,
-/// with a radial wheel and a manufacture sound while Interact is held.
+/// at ReviveSpawn. The popup is the same amber hologram as the pause menu and the "E to Grab" prompts:
+/// scanlines, corner brackets, Lazenby. A radial wheel fills and a manufacture sound plays while Interact is held.
 /// Added by MpGameScene. Does nothing in scenes that have no station.
 /// </summary>
 public class MpReviveStation : MonoBehaviour
 {
-    private static readonly Color Orange = new Color32(255, 121, 0, 255);
-    private static readonly Color HousingColor = new Color32(25, 25, 27, 255);
-    private static readonly Color KeyColor = new Color(1f, 0.82f, 0.5f, 1f);
-
     private static Sprite ring;
     private static AudioClip repairClip;
 
@@ -25,7 +21,7 @@ public class MpReviveStation : MonoBehaviour
 
     private Transform station;
     private float nextFind;
-    private Image housing;
+    private HoloPanel panel;
     private Image wheel;
     private TextMeshProUGUI nameText;
     private TextMeshProUGUI costText;
@@ -154,25 +150,32 @@ public class MpReviveStation : MonoBehaviour
 
     private void Show(MpPlayer target, bool afford)
     {
-        if (housing != null && !housing.gameObject.activeSelf) housing.gameObject.SetActive(true);
+        if (panel != null && !panel.gameObject.activeSelf)
+        {
+            panel.gameObject.SetActive(true);
+            panel.Glitch();
+        }
 
         string name = target != null && !string.IsNullOrEmpty(target.Name) ? target.Name : "Teammate";
-        if (nameText != null)
+        string line = "Revive " + name;
+        if (nameText != null && nameText.text != line)
         {
-            nameText.text = "Revive " + name;
-            nameText.color = target != null ? target.Color : Orange;
+            nameText.text = line;
+            nameText.color = target != null ? target.Color : HoloPanel.Orange;
+            if (panel != null) panel.Glitch();
         }
         if (costText != null)
         {
             costText.text = MpConfig.StationReviveCost.ToString();
-            costText.color = afford ? Orange : MpUi.Red;
+            costText.color = afford ? HoloPanel.Bright : MpUi.Red;
         }
         if (holdText != null)
         {
+            // Same key highlight as the ship's "E to Use" prompt.
             holdText.text = afford
-                ? "Hold " + GameKeys.KeyName(GameAction.Interact) + " to revive"
+                ? "Hold <color=#FFD180>" + GameKeys.KeyName(GameAction.Interact) + "</color> to revive"
                 : "Not enough points";
-            holdText.color = afford ? KeyColor : MpUi.Red;
+            holdText.color = afford ? HoloPanel.Orange : MpUi.Red;
         }
         if (switchText != null)
         {
@@ -184,7 +187,7 @@ public class MpReviveStation : MonoBehaviour
 
     private void Hide()
     {
-        if (housing != null && housing.gameObject.activeSelf) housing.gameObject.SetActive(false);
+        if (panel != null && panel.gameObject.activeSelf) panel.gameObject.SetActive(false);
         if (wheel != null) wheel.fillAmount = 0f;
     }
 
@@ -232,51 +235,40 @@ public class MpReviveStation : MonoBehaviour
 
     private void Build()
     {
-        const float w = 520f;
-        const float h = 196f;
-        float cx = w * 0.5f;
-
+        // Same hologram as the pause menu, the grab prompt, and the downed banner.
+        const float w = 540f;
+        const float h = 156f;
         Transform canvas = HoloPanel.CreateCanvas(transform, "MP_Revive_Canvas", 70);
-        housing = HealthHUD.CreateElement<Image>(canvas, "Revive_Housing", Vector2.zero, new Vector2(w, h));
-        RectTransform rect = housing.rectTransform;
-        rect.anchorMin = rect.anchorMax = rect.pivot = new Vector2(0.5f, 0.5f);
-        rect.anchoredPosition = new Vector2(0f, 72f);
+        panel = HoloPanel.Create(canvas, "ReviveStation", new Vector2(w, h));
+        // Just under the one-line "E to Use" / "E to Grab" row so they don't sit on top of each other.
+        panel.GetComponent<RectTransform>().anchoredPosition = new Vector2(0f, -248f);
 
-        housing.color = new Color(HousingColor.r, HousingColor.g, HousingColor.b, 0.9f);
-        int iw = Mathf.RoundToInt(w);
-        int ih = Mathf.RoundToInt(h);
-        housing.sprite = HealthHUD.CreateSprite(iw, ih, (x, y) => Mathf.Min(
-            HealthHUD.RoundedDistance(x, y, cx, ih - 14f, 62f, 14f, 6.75f),
-            HealthHUD.RoundedDistance(x, y, cx, (ih - 19f) * 0.5f, cx, (ih - 23f) * 0.5f, 6.75f)));
+        Image track = HoloPanel.NewImage("WheelTrack", panel.Content, HoloPanel.DimOrange, Ring());
+        HoloPanel.Center(track.rectTransform, new Vector2(-190f, 6f), new Vector2(92f, 92f));
 
-        HealthHUD.CreateText(housing.transform, "Revive", new Vector2(cx - 60f, 0f), new Vector2(120f, 28f), Orange, MpUi.Font);
-
-        Image track = HealthHUD.CreateElement<Image>(housing.transform, "WheelTrack", new Vector2(28f, -50f), new Vector2(112f, 112f));
-        track.sprite = Ring();
-        track.color = new Color(1f, 1f, 1f, 0.16f);
-
-        wheel = HealthHUD.CreateElement<Image>(housing.transform, "Wheel", new Vector2(28f, -50f), new Vector2(112f, 112f));
-        wheel.sprite = Ring();
-        wheel.color = Orange;
+        wheel = HoloPanel.NewImage("Wheel", panel.Content, HoloPanel.Orange, Ring());
+        HoloPanel.Center(wheel.rectTransform, new Vector2(-190f, 6f), new Vector2(92f, 92f));
         wheel.type = Image.Type.Filled;
         wheel.fillMethod = Image.FillMethod.Radial360;
         wheel.fillOrigin = (int)Image.Origin360.Top;
         wheel.fillClockwise = true;
         wheel.fillAmount = 0f;
 
-        nameText = HealthHUD.CreateText(housing.transform, "Revive", new Vector2(156f, -46f), new Vector2(340f, 40f), Orange, MpUi.Font);
-        costText = HealthHUD.CreateText(housing.transform, "1000", new Vector2(156f, -90f), new Vector2(340f, 36f), Orange, MpUi.Font);
-        holdText = HealthHUD.CreateText(housing.transform, "Hold E to revive", new Vector2(156f, -128f), new Vector2(340f, 30f), KeyColor, MpUi.Font);
-        switchText = HealthHUD.CreateText(housing.transform, "", new Vector2(156f, -158f), new Vector2(340f, 24f), KeyColor, MpUi.Font);
-
-        nameText.fontSize = 26f;
+        nameText = HoloPanel.NewText(panel.Content, "Name", "Revive", 30f, HoloPanel.Orange, MpUi.Font);
+        HoloPanel.Center(nameText.rectTransform, new Vector2(48f, 42f), new Vector2(360f, 40f));
         nameText.overflowMode = TextOverflowModes.Ellipsis;
         nameText.richText = false;
-        costText.fontSize = 28f;
-        holdText.fontSize = 18f;
-        switchText.fontSize = 16f;
 
-        housing.gameObject.SetActive(false);
+        costText = HoloPanel.NewText(panel.Content, "Cost", "1000", 28f, HoloPanel.Bright, MpUi.Font);
+        HoloPanel.Center(costText.rectTransform, new Vector2(48f, 4f), new Vector2(360f, 34f));
+
+        holdText = HoloPanel.NewText(panel.Content, "Hold", "Hold E to revive", 22f, HoloPanel.Orange, MpUi.Font);
+        HoloPanel.Center(holdText.rectTransform, new Vector2(48f, -34f), new Vector2(360f, 30f));
+
+        switchText = HoloPanel.NewText(panel.Content, "Switch", "", 16f, HoloPanel.Bright, MpUi.Font);
+        HoloPanel.Center(switchText.rectTransform, new Vector2(48f, -62f), new Vector2(360f, 22f));
+
+        panel.gameObject.SetActive(false);
     }
 
     private static Sprite Ring()
