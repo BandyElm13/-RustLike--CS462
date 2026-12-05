@@ -163,6 +163,8 @@ namespace ProceduralDungeons
             }
 
             CloseUnusedConnections(layout);
+            // Each prefab brings its own doorway slab. A join would draw both on the same plane.
+            KeepOneDoorPerConnection();
 
             // Spawn enemies after all rooms have been generated.
             foreach (Vector2Int position in orderedPositions)
@@ -513,6 +515,85 @@ namespace ProceduralDungeons
             }
 
             return candidates[candidates.Count - 1];
+        }
+
+        // Door.prefab (and the small/large variants) are a thin cube (local scale Z = 0.1) with the
+        // RoomConnection on that same object, and rooms also drop a Door_Arch beside it. The pivot sits
+        // on the slab, not inset, so when two cells share an exit both frames land on one plane and flicker.
+        // Keep the doorway that belongs to the lower cell and pull it a few centimetres into that room.
+        private void KeepOneDoorPerConnection()
+        {
+            const float nudge = 0.06f;
+            const float pieceRadius = 4f;
+
+            foreach (KeyValuePair<Vector2Int, DungeonRoom> pair in spawnedRooms)
+            {
+                int rotation = spawnedRoomRotations[pair.Key];
+                DungeonRoom room = pair.Value;
+                if (room == null) continue;
+
+                foreach (RoomConnection connection in room.GetConnections())
+                {
+                    if (connection == null) continue;
+
+                    DungeonDirection worldDirection = RotateDirection(connection.direction, rotation);
+                    Vector2Int neighbor = pair.Key + DirectionOffset(worldDirection);
+                    if (!spawnedRooms.ContainsKey(neighbor)) continue;
+
+                    bool otherIsHigher = neighbor.x > pair.Key.x ||
+                        (neighbor.x == pair.Key.x && neighbor.y > pair.Key.y);
+                    if (otherIsHigher)
+                    {
+                        HideDoorPieces(room, connection, pieceRadius);
+                        continue;
+                    }
+
+                    // Grid +Y is this generator's +Z. Step back into the room that keeps the slab.
+                    Vector2Int back = -DirectionOffset(worldDirection);
+                    Vector3 intoRoom = transform.TransformDirection(new Vector3(back.x, 0f, back.y));
+                    if (intoRoom.sqrMagnitude < 0.0001f) continue;
+                    Vector3 shift = intoRoom.normalized * nudge;
+                    connection.transform.position += shift;
+                    NudgeNearbyDoorPieces(room, connection, pieceRadius, shift);
+                }
+            }
+        }
+
+        private static void HideDoorPieces(DungeonRoom room, RoomConnection connection, float radius)
+        {
+            foreach (Renderer renderer in connection.GetComponentsInChildren<Renderer>(true))
+                renderer.enabled = false;
+
+            Vector3 at = connection.transform.position;
+            float radiusSqr = radius * radius;
+            foreach (Transform piece in room.GetComponentsInChildren<Transform>(true))
+            {
+                if (piece == room.transform || piece == connection.transform) continue;
+                if (!IsDoorPiece(piece.name)) continue;
+                if ((piece.position - at).sqrMagnitude > radiusSqr) continue;
+                piece.gameObject.SetActive(false);
+            }
+        }
+
+        private static void NudgeNearbyDoorPieces(DungeonRoom room, RoomConnection connection, float radius, Vector3 shift)
+        {
+            Vector3 at = connection.transform.position;
+            float radiusSqr = radius * radius;
+            foreach (Transform piece in room.GetComponentsInChildren<Transform>(true))
+            {
+                if (piece == room.transform || piece == connection.transform) continue;
+                if (piece.IsChildOf(connection.transform)) continue;
+                if (!IsDoorPiece(piece.name)) continue;
+                if ((piece.position - at).sqrMagnitude > radiusSqr) continue;
+                piece.position += shift;
+            }
+        }
+
+        private static bool IsDoorPiece(string objectName)
+        {
+            if (string.IsNullOrEmpty(objectName)) return false;
+            string n = objectName.ToLowerInvariant();
+            return n.Contains("door") || n.Contains("arch") || n.Contains("frame");
         }
 
         private void CloseUnusedConnections(HashSet<Vector2Int> layout)
