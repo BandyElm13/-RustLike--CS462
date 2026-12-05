@@ -119,7 +119,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: e2fdecadb152f99409556657c53d82e6, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::GunEnemyStats
-  maxHealth: 40
+  maxHealth: 80
   scoreValue: 20
   dungeonScoreValue: 30
   megaLaserDamage: 1

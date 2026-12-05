@@ -109,7 +109,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: dbf14dc7d88e8c44e99e84b8484cf818, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::SwordEnemyStats
-  maxHealth: 150
+  maxHealth: 250
   scoreValue: 40
   dungeonScoreValue: 0
   megaLaserDamage: 1
