@@ -318,7 +318,6 @@ public class EnemyProceduralAnimator : MonoBehaviour
     private GravityBody gravityBody;
     private Tuning tun;
     private bool isGun;
-    private EnemyRobotAudio voice;
 
     private float bodyH = 2f;      // local body height (visual local units)
     private float bodyHWorld = 2f; // world body height
@@ -411,8 +410,6 @@ public class EnemyProceduralAnimator : MonoBehaviour
     {
         if (rb == null) rb = GetComponent<Rigidbody>();
         if (gravityBody == null) gravityBody = GetComponent<GravityBody>();
-        if (voice == null) voice = GetComponent<EnemyRobotAudio>();
-        if (voice == null) voice = gameObject.AddComponent<EnemyRobotAudio>();
         if (tun == null)
         {
             EnsureVisual();
@@ -631,7 +628,6 @@ public class EnemyProceduralAnimator : MonoBehaviour
         sSpinePitch.v += tun.lungePitchKick * 0.5f;
         sSquash.v += tun.squashKick * 0.4f;
         StartGlitch(0.08f, 0.5f);
-        if (voice != null) voice.PlaySlam();
     }
 
     /// <summary>Gun: one shot fired. Per-shot recoil kick and a muzzle spark.</summary>
@@ -644,7 +640,6 @@ public class EnemyProceduralAnimator : MonoBehaviour
         sSpinePitch.v -= tun.shotPitchKick * 0.4f;
         sSquash.v += tun.squashKick * 0.25f;
         EmitSparks(3, 0.65f, 0.45f);
-        if (voice != null) voice.PlayShot();
     }
 
     /// <summary>Swing finished or cancelled. Safe to call every frame.</summary>
@@ -967,7 +962,6 @@ public class EnemyProceduralAnimator : MonoBehaviour
         sY.v -= tun.thudKick;
         sSquash.v += tun.squashKick;
         sRoll.v += (UnityEngine.Random.value < 0.5f ? -1f : 1f) * tun.waddle * 30f;
-        if (voice != null) voice.PlayFoot(!isGun, moveW);
     }
 
     // ------------------------------------------------------------------ death
