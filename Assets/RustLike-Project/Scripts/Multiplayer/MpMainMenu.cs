@@ -529,8 +529,10 @@ public class MpMainMenu : MonoBehaviour
     {
         if (lobbyTitle == null) return;
         IReadOnlyList<MpPlayer> players = MultiplayerSession.Players;
+        MpPlayer hostPlayer = null;
+        foreach (MpPlayer p in players) if (p.IsHost) hostPlayer = p;
         lobbyTitle.text = "LOBBY";
-        lobbyInfo.text = "HOST GAME";
+        lobbyInfo.text = hostPlayer != null && hostPlayer.Name.Length > 0 ? hostPlayer.RichName + "'s game" : "";
 
         for (int i = 0; i < MpConfig.MaxPlayers; i++)
         {
