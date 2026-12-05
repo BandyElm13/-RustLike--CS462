@@ -10,7 +10,9 @@ using UnityEngine.UI;
 ///   - Otherwise the player falls over (camera drops to the floor and tips sideways, movement and gun off),
 ///     everyone gets a ping, and a living teammate can HOLD T next to them to revive them.
 ///   - Revived: back up with Revive Health % of max health and 2 s of invulnerability.
-///   - Nobody comes within Bleed Out Seconds, or EVERY player is down: the normal death screen runs.
+///   - Bleed-out timer still running: you stay down and cannot spectate.
+///   - Timer expires and a teammate is still up: you spectate them (MpSpectate) instead of the death screen.
+///   - Timer expires with nobody left up, or EVERY player is down: the normal death screen runs.
 /// PlayerStats.isDead stays true while downed, so enemies stop attacking and the hotbar/regen stop.
 /// </summary>
 public class MpDowned : MonoBehaviour
@@ -149,13 +151,18 @@ public class MpDowned : MonoBehaviour
         if (down) Finish(); // nobody left to revive you
     }
 
-    // Normal death (PlayerStats' original death: death screen).
+    // Bleed-out is over (or the session ended / everyone is down). Spectate only once fully dead,
+    // and only while someone is still up. This never runs during the timer, so you can't spectate yet.
     private void Finish()
     {
         if (!down) return;
         down = false;
         Unhook();
         if (current == this) current = null;
+        if (overlay != null) Destroy(overlay.gameObject);
+
+        if (MpSpectate.TryBegin(stats)) return;
+
         finishDeath?.Invoke();
     }
 

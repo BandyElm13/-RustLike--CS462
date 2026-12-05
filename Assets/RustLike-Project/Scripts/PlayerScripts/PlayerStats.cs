@@ -61,10 +61,29 @@ public class PlayerStats : MonoBehaviour
     private float regenCooldown;   // counts down after a hit; regen runs at 0
     private float regenBuffer;     // fractional health waiting to be added
 
+    void Awake()
+    {
+        // Following a teammate into this scene while spectating: be dead before anyone's Start looks us up.
+        if (!MpSpectate.WillResume) return;
+        isDead = true;
+        currentPlayerHealth = 0;
+        Behaviour move = GetComponent<FirstPersonController>();
+        if (move != null) move.enabled = false;
+        Behaviour gun = GetComponent<PlayerShooting>();
+        if (gun != null) gun.enabled = false;
+    }
+
     void Start()
     {
-        // Automatically resets player health to full whenever you press Start/Play
         maxPlayerHealth = Mathf.Max(1, maxHealth);
+        // Spectate follow-load: stay dead and watch, instead of spawning back in at full health.
+        if (MpSpectate.TryResume(this))
+        {
+            SetUpDamageIndication();
+            return;
+        }
+
+        // Automatically resets player health to full whenever you press Start/Play
         currentPlayerHealth = maxPlayerHealth;
         isDead = false;
         LastCombatTime = -999f;
@@ -195,7 +214,9 @@ public class PlayerStats : MonoBehaviour
         FinishDeath();
     }
 
-    // The normal death: death screen. (Multiplayer calls this too, when nobody revives you in time.)
+    // The normal death: death screen. Multiplayer calls this when nobody is left to spectate.
+    public void ShowDeathScreen() => FinishDeath();
+
     private void FinishDeath()
     {
         isDead = true;

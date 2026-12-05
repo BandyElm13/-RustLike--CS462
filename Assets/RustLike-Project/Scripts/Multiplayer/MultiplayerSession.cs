@@ -673,8 +673,11 @@ public class MultiplayerSession : MonoBehaviour
         bool anyDowned = false;
         foreach (MpPlayer p in players)
         {
-            bool down = p.Id == localId ? MpDowned.IsDown : p.Downed;
-            bool dead = p.Id == localId ? SceneManager.GetActiveScene().name == MpConfig.DeathScene : p.Dead;
+            bool spectating = p.Id == localId && MpSpectate.IsSpectating;
+            bool down = (p.Id == localId ? MpDowned.IsDown : p.Downed) && !spectating;
+            bool dead = p.Id == localId
+                ? SceneManager.GetActiveScene().name == MpConfig.DeathScene || spectating
+                : p.Dead;
             if (!down && !dead) return; // someone can still revive
             if (down) anyDowned = true;
         }
@@ -795,8 +798,8 @@ public class MultiplayerSession : MonoBehaviour
 
         string scene = SceneManager.GetActiveScene().name;
         me.Scene = scene;
-        me.Dead = scene == MpConfig.DeathScene;
-        me.Downed = MpDowned.IsDown;
+        me.Dead = scene == MpConfig.DeathScene || MpSpectate.IsSpectating;
+        me.Downed = MpDowned.IsDown && !me.Dead;
         me.BleedOutLeft = MpDowned.BleedOutLeft;
         me.Health = Mathf.Max(0, PlayerStats.currentPlayerHealth);
         me.MaxHealth = Mathf.Max(1, PlayerStats.maxPlayerHealth);
