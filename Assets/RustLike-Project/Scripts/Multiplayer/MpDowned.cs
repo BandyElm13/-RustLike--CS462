@@ -79,9 +79,9 @@ public class MpDowned : MonoBehaviour
         controller = GetComponent<FirstPersonController>();
         shooting = GetComponent<PlayerShooting>();
         body = GetComponent<Rigidbody>();
-        if (controller != null) { controller.enabled = false; cam = controller.CameraTransform; }
+        if (controller != null) { controller.enabled = false; cam = controller.CameraTransform; controller.HoldStill(); }
         if (shooting != null) shooting.enabled = false;
-        if (body != null && !body.isKinematic) body.linearVelocity = Vector3.zero;
+        if (controller == null && body != null && !body.isKinematic) body.linearVelocity = Vector3.zero;
         if (cam != null) { camPos = cam.localPosition; camRot = cam.localRotation; }
 
         BuildOverlay();
@@ -119,12 +119,11 @@ public class MpDowned : MonoBehaviour
                                (MpConfig.BleedOutSeconds > 0f ? "\n<color=#FF6050>Bleeding out in " + Mathf.CeilToInt(bleedLeft) + "s</color>" : "");
     }
 
-    // In the physics step (where movement happens): keep falling with gravity, but no sliding or walking.
+    // Kinematic while down, so a robot walking into the body can't shove it. Still settles onto the ground.
     private void FixedUpdate()
     {
-        if (!down || body == null || body.isKinematic) return;
-        Vector3 up = transform.up;
-        body.linearVelocity = up * Mathf.Min(0f, Vector3.Dot(body.linearVelocity, up));
+        if (!down) return;
+        if (controller != null) controller.HoldStill();
     }
 
     private void OnRevive(int reviverId)
@@ -137,7 +136,7 @@ public class MpDowned : MonoBehaviour
         int hp = Mathf.Max(1, Mathf.RoundToInt(PlayerStats.maxPlayerHealth * MpConfig.ReviveHealthPercent / 100f));
         PlayerStats.currentPlayerHealth = Mathf.Min(PlayerStats.maxPlayerHealth, hp);
         if (cam != null) { cam.localPosition = camPos; cam.localRotation = camRot; }
-        if (controller != null) controller.enabled = true;
+        if (controller != null) { controller.ReleaseHold(); controller.enabled = true; }
         if (shooting != null) shooting.enabled = true;
         ShipCinematics.GrantInvulnerability(2f);
         if (overlay != null) Destroy(overlay.gameObject);

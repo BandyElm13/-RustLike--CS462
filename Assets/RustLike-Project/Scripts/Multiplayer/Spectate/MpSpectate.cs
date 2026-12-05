@@ -182,7 +182,7 @@ public class MpSpectate : MonoBehaviour
 
         controller = GetComponent<FirstPersonController>();
         body = GetComponent<Rigidbody>();
-        if (controller != null) controller.enabled = false;
+        if (controller != null) { controller.enabled = false; controller.HoldStill(); }
         Behaviour gun = GetComponent<PlayerShooting>();
         if (gun != null) gun.enabled = false;
 
@@ -280,12 +280,12 @@ public class MpSpectate : MonoBehaviour
         }
     }
 
-    // Keep the body where it fell: gravity, but no sliding off (same idea as MpDowned).
+    // The corpse stays put. A robot walking into it must not drag it across the ground.
     private void FixedUpdate()
     {
-        if (!spectating || body == null || body.isKinematic) return;
-        Vector3 up = transform.up;
-        body.linearVelocity = up * Mathf.Min(0f, Vector3.Dot(body.linearVelocity, up));
+        if (!spectating) return;
+        if (controller == null) controller = GetComponent<FirstPersonController>();
+        if (controller != null) controller.HoldStill();
     }
 
     // Fills who's watchable. False = nobody left, and the death screen has been requested.
@@ -436,7 +436,7 @@ public class MpSpectate : MonoBehaviour
         PlayerStats.currentPlayerHealth = max;
 
         if (controller == null) controller = GetComponent<FirstPersonController>();
-        if (controller != null) controller.enabled = true;
+        if (controller != null) { controller.ReleaseHold(); controller.enabled = true; }
         Behaviour gun = GetComponent<PlayerShooting>();
         if (gun != null) gun.enabled = true;
 

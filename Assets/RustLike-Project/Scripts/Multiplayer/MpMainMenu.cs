@@ -458,8 +458,9 @@ public class MpMainMenu : MonoBehaviour
                 if (!show) continue;
                 ((RectTransform)foundButtons[i].transform).anchoredPosition = new Vector2(0f, 214f - (row + i) * 52f);
                 MpFoundGame g = found[i];
-                MpUi.SetLabel(foundButtons[i], g.HostName + "'s game   " + g.Players + "/" + MpConfig.MaxPlayers +
-                    (g.HasPassword ? "   [password]" : "") + (g.InLobby ? "" : "   (in mission)") + "   <size=70%><alpha=#99>" + g.Address);
+                string host = string.IsNullOrEmpty(g.HostName) ? "Host" : g.HostName;
+                MpUi.SetLabel(foundButtons[i], host + "'s game   " + g.Players + "/" + MpConfig.MaxPlayers +
+                    (g.HasPassword ? "   [password]" : "") + (g.InLobby ? "" : "   (in mission)"));
                 foundButtons[i].interactable = g.InLobby && g.Players < MpConfig.MaxPlayers;
             }
         }
@@ -528,18 +529,10 @@ public class MpMainMenu : MonoBehaviour
     {
         if (lobbyTitle == null) return;
         IReadOnlyList<MpPlayer> players = MultiplayerSession.Players;
-        MpPlayer host = null;
-        foreach (MpPlayer p in players) if (p.IsHost) host = p;
-        lobbyTitle.text = "LOBBY  <size=60%>" + (host != null ? host.RichName + "'s game" : "");
-
-        if (MultiplayerSession.IsHost)
-        {
-            List<string> ips = MpLanDiscovery.LocalAddresses();
-            // the IP stays visible so network friends know what to type
-            lobbyInfo.text = "Steam Friends can join you or type in an IP" + (ips.Count > 0 ? "  <color=#FFFFFF>" + string.Join("  /  ", ips) + "</color>" : "") +
-                (MultiplayerSession.HostPort != MpConfig.Port ? "<color=#FFFFFF>:" + MultiplayerSession.HostPort + "</color>" : "");
-        }
-        else lobbyInfo.text = "";
+        MpPlayer hostPlayer = null;
+        foreach (MpPlayer p in players) if (p.IsHost) hostPlayer = p;
+        lobbyTitle.text = "LOBBY";
+        lobbyInfo.text = hostPlayer != null && hostPlayer.Name.Length > 0 ? hostPlayer.RichName + "'s game" : "";
 
         for (int i = 0; i < MpConfig.MaxPlayers; i++)
         {

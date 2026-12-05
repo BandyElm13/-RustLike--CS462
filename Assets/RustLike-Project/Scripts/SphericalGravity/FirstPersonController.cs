@@ -122,6 +122,10 @@ public class FirstPersonController : MonoBehaviour
     private float slideTime = -1f;   // seconds into the current slide; -1 = not sliding
     private float nextSlideTime;
     private float cameraDrop;        // how far the camera is lowered right now (applied as a change each frame)
+    private bool bodyHeld;           // downed, dead, or paused: enemies must not shove this body
+    private float holdFall;
+    private float holdStep = -1f;
+    private readonly RaycastHit[] holdHits = new RaycastHit[24];
 
     private void Awake()
     {
@@ -309,6 +313,85 @@ public class FirstPersonController : MonoBehaviour
         // where time keeps running). Keep only the fall speed.
         if (rb != null && !rb.isKinematic && gravityBody != null)
             rb.linearVelocity = Vector3.Project(rb.linearVelocity, gravityBody.UpDirection);
+    }
+
+    /// <summary>
+    /// Stop enemy collisions from shoving this player. The body becomes kinematic (dynamic enemies bounce off
+    /// instead of pushing it) and still drops to the ground. Call again each physics step while it should stay put.
+    /// </summary>
+    public void HoldStill()
+    {
+        if (rb == null) rb = GetComponent<Rigidbody>();
+        if (gravityBody == null) gravityBody = GetComponent<GravityBody>();
+        if (rb == null) return;
+
+        Vector3 up = gravityBody != null ? gravityBody.UpDirection : Vector3.up;
+        if (!bodyHeld)
+        {
+            bodyHeld = true;
+            holdFall = rb.isKinematic ? 0f : Mathf.Max(0f, -Vector3.Dot(rb.linearVelocity, up));
+        }
+        if (!rb.isKinematic)
+        {
+            rb.linearVelocity = Vector3.zero;
+            rb.angularVelocity = Vector3.zero;
+            rb.isKinematic = true;
+        }
+        if (holdStep == Time.fixedTime) return; // pause and spectate can both ask in the same step
+        holdStep = Time.fixedTime;
+        SettleDown(up);
+    }
+
+    /// <summary>Movement is allowed again. Downed and spectating keep their own hold, so don't call this over those.</summary>
+    public void ReleaseHold()
+    {
+        if (rb == null) rb = GetComponent<Rigidbody>();
+        bodyHeld = false;
+        holdFall = 0f;
+        if (rb != null && rb.isKinematic) rb.isKinematic = false;
+    }
+
+    // Drop along the planet's up until the ground, ignoring enemies so a robot underfoot isn't treated as the floor.
+    private void SettleDown(Vector3 up)
+    {
+        if (up.sqrMagnitude < 0.001f) up = Vector3.up;
+        float radius = bodyCollider != null ? bodyCollider.radius * 0.9f : 0.4f;
+        Vector3 origin = bodyCollider != null ? transform.TransformPoint(bodyCollider.center) : rb.position;
+        float reach = Mathf.Max(0.05f, groundCheckDistance);
+        if (CastDown(origin, radius, -up, reach, out RaycastHit ground) && Vector3.Angle(ground.normal, up) <= maxSlopeAngle)
+        {
+            holdFall = 0f;
+            return;
+        }
+
+        float g = gravityBody != null ? gravityBody.CurrentGravity : Physics.gravity.magnitude;
+        holdFall += g * Time.fixedDeltaTime;
+        float step = holdFall * Time.fixedDeltaTime;
+        if (CastDown(origin, radius, -up, step + reach, out RaycastHit ahead))
+            step = Mathf.Min(step, Mathf.Max(0f, ahead.distance - 0.02f));
+        if (step <= 0.0001f) { holdFall = 0f; return; }
+        rb.MovePosition(rb.position - up * step);
+    }
+
+    private bool CastDown(Vector3 origin, float radius, Vector3 dir, float distance, out RaycastHit best)
+    {
+        best = default;
+        int count = Physics.SphereCastNonAlloc(origin, radius, dir, holdHits, distance, groundMask, QueryTriggerInteraction.Ignore);
+        float nearest = float.MaxValue;
+        bool hit = false;
+        for (int i = 0; i < count; i++)
+        {
+            Collider c = holdHits[i].collider;
+            if (c == null || c.transform.IsChildOf(transform)) continue;
+            if (c.GetComponentInParent<EnemyStats>() != null) continue;
+            if (holdHits[i].distance < nearest)
+            {
+                nearest = holdHits[i].distance;
+                best = holdHits[i];
+                hit = true;
+            }
+        }
+        return hit;
     }
 
     // Sphere-cast "down" (toward the planet) from the body center. A sphere catches the

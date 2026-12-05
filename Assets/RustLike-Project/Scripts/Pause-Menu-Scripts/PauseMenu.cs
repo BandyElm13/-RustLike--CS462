@@ -274,6 +274,7 @@ public class PauseMenu : MonoBehaviour
         Cursor.visible = true;
 
         DisableGameInput();
+        PlantPlayers();
         EnsureEventSystem();
 
         openTime = Time.unscaledTime;
@@ -313,6 +314,13 @@ public class PauseMenu : MonoBehaviour
         Cursor.visible = prevLock == CursorLockMode.None ? false : prevCursorVisible;
         if (EventSystem.current != null) EventSystem.current.SetSelectedGameObject(null);
 
+        // Downed and spectating keep the body planted themselves. Anyone else can move again.
+        if (!MpDowned.IsDown && !MpSpectate.IsSpectating)
+        {
+            for (int i = 0; i < disabledBehaviours.Count; i++)
+                if (disabledBehaviours[i] is FirstPersonController held) held.ReleaseHold();
+        }
+
         for (int i = 0; i < disabledBehaviours.Count; i++)
         {
             Behaviour b = disabledBehaviours[i];
@@ -324,6 +332,19 @@ public class PauseMenu : MonoBehaviour
     }
 
     // Look, shoot and the Hub's E-key interactions would all keep reading input while Time.timeScale is 0.
+    private void FixedUpdate()
+    {
+        // Solo freezes time, so nothing can shove you. Multiplayer keeps simulating: hold the body still.
+        if (!isOpen || !MultiplayerSession.InGame) return;
+        PlantPlayers();
+    }
+
+    private void PlantPlayers()
+    {
+        for (int i = 0; i < disabledBehaviours.Count; i++)
+            if (disabledBehaviours[i] is FirstPersonController held) held.HoldStill();
+    }
+
     private void DisableGameInput()
     {
         disabledBehaviours.Clear();
