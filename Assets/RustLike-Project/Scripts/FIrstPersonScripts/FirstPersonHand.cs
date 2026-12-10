@@ -136,6 +136,22 @@ public class FirstPersonHand : MonoBehaviour
     /// <summary>Choose run or idle. Applied whenever no action is playing.</summary>
     public void SetRunning(bool running) => wantRun = running;
 
+    /// <summary>
+    /// Drop any action and play this hand's idle immediately. The right hand is the open gun pose
+    /// (Gun_Idle); the left hand is the closed fist (Def_Idle). Turning the hand back on after spectate
+    /// restarts the controller's default state, which is Gun_Idle for both hands, so revive has to snap.
+    /// </summary>
+    public void SnapIdle()
+    {
+        currentAction = null;
+        actionEndTime = 0f;
+        wantRun = false;
+        insertOffsetActive = false;
+        currentLocomotion = IdleState;
+        if (animator != null && animator.isActiveAndEnabled && animator.runtimeAnimatorController != null)
+            animator.Play(IdleState, 0, 0f);
+    }
+
     /// <summary>Right hand: play the finger-gun shot (restarts it on every shot in full auto).</summary>
     public void PlayShoot()
     {

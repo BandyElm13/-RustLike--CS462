@@ -437,8 +437,12 @@ public class MpSpectate : MonoBehaviour
 
         if (controller == null) controller = GetComponent<FirstPersonController>();
         if (controller != null) { controller.ReleaseHold(); controller.enabled = true; }
+        // The hub is a safe area. HubNoCombat already turned the gun off; turning it back on here
+        // is why a station revive could shoot. A normal hub player cannot.
+        bool inHub = SceneManager.GetActiveScene().name == MpConfig.StartScene
+            || FindAnyObjectByType<HubNoCombat>() != null;
         Behaviour gun = GetComponent<PlayerShooting>();
-        if (gun != null) gun.enabled = true;
+        if (gun != null) gun.enabled = !inHub;
 
         FirstPersonHands hands = GetComponent<FirstPersonHands>();
         if (hands != null)
@@ -446,6 +450,9 @@ public class MpSpectate : MonoBehaviour
             hands.enabled = true;
             foreach (FirstPersonHand hand in GetComponentsInChildren<FirstPersonHand>(true))
                 if (hand != null) hand.gameObject.SetActive(true);
+            // Both hands share a controller whose default state is the open gun pose. Waking them
+            // after spectate put the closed left hand into that pose too.
+            hands.SnapIdle();
         }
 
         CrosshairHUD cross = FindAnyObjectByType<CrosshairHUD>();
