@@ -6,9 +6,8 @@ using UnityEngine;
 using UnityEngine.SceneManagement;
 
 /// <summary>
-/// Kill and revive orders for the testing hub. They ride the existing crew chat, and only a line
-/// spoken by Tyler123 is obeyed, so the buttons work in the hub and in a fight without a new message type.
-/// Every machine listens. Only the named player is affected.
+/// Kill and revive orders for the testing hub. They ride crew chat plus the shared hurt message,
+/// so a player on the ship and a player in a fight both go down. Every machine listens.
 /// </summary>
 public static class TestingOrders
 {
@@ -28,6 +27,13 @@ public static class TestingOrders
     {
         if (!MultiplayerSession.InGame) return false;
         if (playerId == MultiplayerSession.LocalId) ApplyKill();
+        // Combat scenes already apply a hurt sent to that player. The hub has no enemy sync, so the
+        // chat order below is what reaches everyone else, including players on the ship.
+        MpPlayer target = MultiplayerSession.Find(playerId);
+        string scene = target != null && !string.IsNullOrEmpty(target.Scene)
+            ? target.Scene
+            : SceneManager.GetActiveScene().name;
+        MultiplayerSession.SendCombat(playerId, MultiplayerSession.CombatWriter(playerId).Int(5).Int(999999).Str(scene));
         MultiplayerSession.SendChat(KillPrefix + playerId);
         return true;
     }
@@ -45,47 +51,70 @@ public static class TestingOrders
 
     private static void OnChat(string line)
     {
-        if (!TryRead(line, out string body)) return;
-        if (body.StartsWith(KillPrefix, StringComparison.Ordinal) && int.TryParse(body.Substring(KillPrefix.Length), out int killId))
-        {
-            if (killId == MultiplayerSession.LocalId) ApplyKill();
-        }
-        else if (body.StartsWith(RevivePrefix, StringComparison.Ordinal) && int.TryParse(body.Substring(RevivePrefix.Length), out int reviveId))
-        {
-            if (reviveId == MultiplayerSession.LocalId) ApplyRevive(ReviverId());
-        }
+        if (!FromCrew(line)) return;
+        if (TryId(line, KillPrefix, out int killId) && killId == MultiplayerSession.LocalId) ApplyKill();
+        else if (TryId(line, RevivePrefix, out int reviveId) && reviveId == MultiplayerSession.LocalId) ApplyRevive(ReviverId());
     }
 
-    private static bool TryRead(string line, out string body)
+    // The host stamps the speaker's real name around the text. Accept Tyler123, and also whatever
+    // name that player actually has in this lobby, so a kill is not dropped on the way.
+    private static bool FromCrew(string line)
     {
-        body = null;
-        if (string.IsNullOrEmpty(line)) return false;
+        if (string.IsNullOrEmpty(line) || line.IndexOf("<noparse>", StringComparison.Ordinal) < 0) return false;
         const string mark = "<noparse>";
         int at = line.IndexOf(mark, StringComparison.Ordinal);
-        if (at < 0) return false;
-
         string speaker = Strip(line.Substring(0, at)).Trim();
         if (speaker.EndsWith(":")) speaker = speaker.Substring(0, speaker.Length - 1).Trim();
-        if (!string.Equals(speaker, ModName, StringComparison.OrdinalIgnoreCase)) return false;
+        if (speaker.Length == 0) return false;
+        if (string.Equals(speaker, ModName, StringComparison.OrdinalIgnoreCase)) return true;
+        foreach (MpPlayer player in MultiplayerSession.Players)
+            if (string.Equals(player.Name, speaker, StringComparison.OrdinalIgnoreCase)) return true;
+        return false;
+    }
 
-        body = line.Substring(at + mark.Length);
-        const string end = "</noparse>";
-        if (body.EndsWith(end, StringComparison.Ordinal)) body = body.Substring(0, body.Length - end.Length);
-        body = body.Trim();
-        return body.Length > 0;
+    private static bool TryId(string line, string prefix, out int id)
+    {
+        id = -1;
+        int at = line.IndexOf(prefix, StringComparison.Ordinal);
+        if (at < 0) return false;
+        int start = at + prefix.Length;
+        int end = start;
+        while (end < line.Length && char.IsDigit(line[end])) end++;
+        if (end == start) return false;
+        return int.TryParse(line.Substring(start, end - start), out id);
     }
 
     private static void ApplyKill()
     {
         TestingCheats.SetGod(false);
-        PlayerStats stats = UnityEngine.Object.FindAnyObjectByType<PlayerStats>();
-        if (stats == null || stats.isDead) return;
-        stats.takeDamage(999999);
+        PlayerStats stats = LocalBody();
+        if (stats == null || stats.isDead || MpDowned.IsDown || MpSpectate.IsSpectating) return;
+
+        // takeDamage does nothing during a ship cinematic or while paused, so those players never
+        // went down. Drop them straight into the same downed / death path a fatal hit uses.
+        stats.isDead = true;
+        PlayerStats.currentPlayerHealth = 0;
+        if (!MpDowned.TryGoDown(stats, () => { if (stats != null) stats.ShowDeathScreen(); }))
+            stats.ShowDeathScreen();
+    }
+
+    private static PlayerStats LocalBody()
+    {
+        Transform player = ShipCinematics.FindPlayer();
+        if (player != null)
+        {
+            PlayerStats onPlayer = player.GetComponent<PlayerStats>();
+            if (onPlayer != null) return onPlayer;
+        }
+        PlayerStats[] all = UnityEngine.Object.FindObjectsByType<PlayerStats>(FindObjectsInactive.Exclude, FindObjectsSortMode.None);
+        for (int i = 0; i < all.Length; i++)
+            if (all[i] != null && all[i].CompareTag("Player")) return all[i];
+        return null;
     }
 
     private static void ApplyRevive(int reviverId)
     {
-        PlayerStats stats = UnityEngine.Object.FindAnyObjectByType<PlayerStats>();
+        PlayerStats stats = LocalBody();
         if (MpDowned.IsDown && stats != null)
         {
             MpDowned downed = stats.GetComponent<MpDowned>();
