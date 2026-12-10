@@ -79,6 +79,8 @@ public class MpHubSync : MonoBehaviour
         if (hasPending)
         {
             if (Time.unscaledTime > pendingUntil) { hasPending = false; return; }
+            // A downed or spectating player stays where they are. The land waits until they are up.
+            if (pendingKind == MpHubKind.Land && (MpDowned.IsDown || MpSpectate.IsSpectating)) return;
             bool busy = hub.IsBusy || (land != null && land.IsBusy);
             if (busy) return;
 
