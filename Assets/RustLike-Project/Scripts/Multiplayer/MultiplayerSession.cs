@@ -141,7 +141,8 @@ public class MultiplayerSession : MonoBehaviour
     // client
     private MpLink hostConn;
     private bool viaSteam; // joining through a Steam lobby instead of TCP
-    private readonly ConcurrentQueue<MpEvent> clientInbox = new ConcurrentQueue<MpEvent>();
+    // Replaced on every Join. A previous connection can still enqueue its close event after Leave drains the old queue.
+    private ConcurrentQueue<MpEvent> clientInbox = new ConcurrentQueue<MpEvent>();
     private TcpClient connectResult;
     private string connectError;
     private volatile bool connectDone;
@@ -231,6 +232,7 @@ public class MultiplayerSession : MonoBehaviour
         var s = Instance;
         if (s == null) return;
         s.Leave();
+        s.clientInbox = new ConcurrentQueue<MpEvent>();
         Application.runInBackground = true;
         s.isHost = false;
         s.port = tcpPort;
@@ -266,6 +268,7 @@ public class MultiplayerSession : MonoBehaviour
         var s = Instance;
         if (s == null) return;
         s.Leave();
+        s.clientInbox = new ConcurrentQueue<MpEvent>();
         Application.runInBackground = true;
         s.isHost = false;
         s.viaSteam = true;
