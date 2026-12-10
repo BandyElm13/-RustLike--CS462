@@ -58,6 +58,7 @@ public class MpEnemySync : MonoBehaviour
     private readonly Dictionary<EnemyStats, NetEnemy> byStats = new Dictionary<EnemyStats, NetEnemy>();
     private readonly Dictionary<EnemyStats, KeyValuePair<int, float>> aggro = new Dictionary<EnemyStats, KeyValuePair<int, float>>();
     private readonly List<EnemyStats> scratch = new List<EnemyStats>();
+    private readonly List<NetEnemy> sendList = new List<NetEnemy>();
     private Transform localPlayer;
     private PlayerStats localStats;
 
@@ -379,7 +380,7 @@ public class MpEnemySync : MonoBehaviour
         bool key = Time.unscaledTime >= nextKey;
         if (key) nextKey = Time.unscaledTime + KeyframeEvery;
 
-        var send = new List<NetEnemy>();
+        sendList.Clear();
         foreach (NetEnemy n in byId.Values)
         {
             EnemyStats e = n.Stats;
@@ -390,14 +391,14 @@ public class MpEnemySync : MonoBehaviour
                 || (t.position - n.SentPos).sqrMagnitude > 0.0009f || Quaternion.Angle(t.rotation, n.SentRot) > 2f;
             if (!changed) continue;
             n.SentPos = t.position; n.SentRot = t.rotation; n.SentHp = e.CurrentHealth; n.SentFlags = flags;
-            send.Add(n);
+            sendList.Add(n);
         }
 
         MpWriter w = MultiplayerSession.CombatWriter(-1).Int(SubSnap).Str(scene);
         if (wave != null) w.Int(wave.CurrentWave).Int(wave.EnemiesRemaining).Bool(wave.IsBetweenWaves).Float(wave.TimeUntilNextWave);
         else w.Int(0).Int(0).Bool(false).Float(0f);
-        w.Bool(key).Int(send.Count);
-        foreach (NetEnemy n in send)
+        w.Bool(key).Int(sendList.Count);
+        foreach (NetEnemy n in sendList)
         {
             Rigidbody rb = n.Stats.GetComponent<Rigidbody>();
             w.Int(n.Id).Bool(n.Gun).Bool(n.WaveEnemy).Vec(n.SentPos).Rot(n.SentRot)

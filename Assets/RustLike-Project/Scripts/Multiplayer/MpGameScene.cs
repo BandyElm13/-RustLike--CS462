@@ -18,6 +18,8 @@ using UnityEngine.UI;
 public class MpGameScene : MonoBehaviour
 {
     private readonly Dictionary<int, MpRemoteAvatar> avatars = new Dictionary<int, MpRemoteAvatar>();
+    private readonly HashSet<int> avatarSeen = new HashSet<int>();
+    private readonly List<int> avatarGone = new List<int>();
     private PlanetaryInjectionTransition hub;
     private string sceneName;
     private Transform localPlayer;
@@ -34,6 +36,8 @@ public class MpGameScene : MonoBehaviour
 
     // finder markers for downed teammates (on screen, clamped to the edges)
     private readonly Dictionary<int, (Image icon, Image ring, TextMeshProUGUI dist)> finders = new Dictionary<int, (Image, Image, TextMeshProUGUI)>();
+    private readonly HashSet<int> finderSeen = new HashSet<int>();
+    private readonly List<int> finderGone = new List<int>();
 
     public IReadOnlyDictionary<int, MpRemoteAvatar> Avatars => avatars;
     public static MpGameScene Instance { get; private set; }
@@ -153,7 +157,7 @@ public class MpGameScene : MonoBehaviour
 
     private void UpdateAvatars()
     {
-        var seen = new HashSet<int>();
+        avatarSeen.Clear();
         Vector3 scale = localPlayer != null ? localPlayer.lossyScale : Vector3.one;
 
         foreach (MpPlayer p in MultiplayerSession.Players)
@@ -170,12 +174,12 @@ public class MpGameScene : MonoBehaviour
                 avatars[p.Id] = a;
             }
             a.SetTarget(pos, rot, p.Downed, p.Health, p.MaxHealth);
-            seen.Add(p.Id);
+            avatarSeen.Add(p.Id);
         }
 
-        var gone = new List<int>();
-        foreach (var kv in avatars) if (!seen.Contains(kv.Key)) gone.Add(kv.Key);
-        foreach (int id in gone)
+        avatarGone.Clear();
+        foreach (var kv in avatars) if (!avatarSeen.Contains(kv.Key)) avatarGone.Add(kv.Key);
+        foreach (int id in avatarGone)
         {
             if (avatars[id] != null) Destroy(avatars[id].gameObject);
             avatars.Remove(id);
@@ -238,7 +242,7 @@ public class MpGameScene : MonoBehaviour
     private void UpdateFinders()
     {
         Camera cam = ViewCamera;
-        var seen = new HashSet<int>();
+        finderSeen.Clear();
         if (cam != null)
         {
             foreach (var kv in avatars)
@@ -247,7 +251,7 @@ public class MpGameScene : MonoBehaviour
                 if (a == null || !a.Downed) continue;
                 MpPlayer p = MultiplayerSession.Find(kv.Key);
                 if (p == null) continue;
-                seen.Add(kv.Key);
+                finderSeen.Add(kv.Key);
 
                 if (!finders.TryGetValue(kv.Key, out var f))
                 {
@@ -290,9 +294,9 @@ public class MpGameScene : MonoBehaviour
             }
         }
 
-        var gone = new List<int>();
-        foreach (var kv in finders) if (!seen.Contains(kv.Key)) gone.Add(kv.Key);
-        foreach (int id in gone)
+        finderGone.Clear();
+        foreach (var kv in finders) if (!finderSeen.Contains(kv.Key)) finderGone.Add(kv.Key);
+        foreach (int id in finderGone)
         {
             var f = finders[id];
             if (f.icon != null) Destroy(f.icon.gameObject);
