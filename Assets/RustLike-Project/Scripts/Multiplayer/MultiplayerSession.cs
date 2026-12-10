@@ -400,7 +400,8 @@ public class MultiplayerSession : MonoBehaviour
     }
 
     /// <summary>
-    /// One line per player, slot order: "Player 1 : Name  1,200".
+    /// One line per player still in the session, slot order, including players who have died:
+    /// "Player 1 : Name  1,200". Dying or being revived does not drop the line.
     /// Read this before ReturnToLobby, which clears the scores.
     /// </summary>
     public static string[] ContributionLines()
@@ -681,6 +682,15 @@ public class MultiplayerSession : MonoBehaviour
                     else if (clients.TryGetValue(to, out MpLink tc)) tc.Send(e.Data);
                     break;
                 }
+                case MpMsg.Score:
+                {
+                    int id = r.Int();
+                    int score = r.Int();
+                    ApplyScore(id, score);
+                    MpPlayer scored = Find(id);
+                    BroadcastExcept(e.ConnId, new MpWriter(MpMsg.Score).Int(id).Int(scored != null ? scored.Score : score).ToArray());
+                    break;
+                }
             }
         }
         catch (Exception ex) { Debug.LogWarning("Multiplayer: bad message from " + from.Name + ": " + ex.Message); }
@@ -870,6 +880,9 @@ public class MultiplayerSession : MonoBehaviour
                 case MpMsg.Ended:
                     EndFromHost(r.Str());
                     break;
+                case MpMsg.Score:
+                    ApplyScore(r.Int(), r.Int());
+                    break;
             }
         }
         catch (Exception ex) { Debug.LogWarning("Multiplayer: bad message from host: " + ex.Message); }
@@ -959,7 +972,10 @@ public class MultiplayerSession : MonoBehaviour
         p.Downed = r.Bool();
         p.Dead = r.Bool();
         p.BleedOutLeft = r.Float();
-        p.Score = r.Int();
+        // A packet already in flight can carry the score from before a kill was awarded. Never
+        // let that replace a higher total, or a death and revive moves one player's points onto another.
+        int reportedScore = r.Int();
+        if (reportedScore > p.Score) p.Score = reportedScore;
         p.OwnsCombat = r.Bool();
         p.Paused = r.Bool();
         int epoch = r.Int();
@@ -980,18 +996,43 @@ public class MultiplayerSession : MonoBehaviour
         if (p.Dead && !wasDead) PlayerEvent?.Invoke(p, "dead");
     }
 
-    // Team score: every kill anyone makes adds up. Each player sends their own share; everyone shows the sum.
+    // Team score: every kill anyone makes adds up. Each player keeps their own share.
+    // A falling total (the revive station, or another player's packet) must not take points
+    // off this player. Only a kill recorded on this machine, outside the shared-enemy credit, is added.
     private void UpdateTeamScore()
     {
         MpPlayer me = Local;
         if (me == null) return;
-        int shown = EnemyStats.currentScore;
-        if (shown != lastShownScore) me.Score = Mathf.Max(0, me.Score + (shown - lastShownScore));
+        int gain = EnemyStats.currentScore - lastShownScore;
+        if (gain > 0) me.Score += gain;
         int total = departedScore - teamSpent;
         foreach (MpPlayer p in players) total += p.Score;
         if (total < 0) total = 0;
         EnemyStats.currentScore = total;
         lastShownScore = total;
+    }
+
+    /// <summary>
+    /// The enemy runner awards a kill to the player who landed the hit, then tells everyone the new total.
+    /// The points stay on that player after they die or get revived. They are not given to whoever
+    /// took over the enemies.
+    /// </summary>
+    public static void PublishScore(int playerId, int score)
+    {
+        var s = Instance;
+        if (s == null || !InGame || playerId < 0) return;
+        s.ApplyScore(playerId, score);
+        MpPlayer p = Find(playerId);
+        int sent = p != null ? p.Score : score;
+        byte[] msg = new MpWriter(MpMsg.Score).Int(playerId).Int(sent).ToArray();
+        if (s.isHost) s.Broadcast(msg);
+        else s.hostConn?.Send(msg);
+    }
+
+    private void ApplyScore(int playerId, int score)
+    {
+        MpPlayer p = Find(playerId);
+        if (p != null && score > p.Score) p.Score = score;
     }
 
     /// <summary>Team score after revive-station payments. Same sum UpdateTeamScore shows.</summary>
@@ -1072,7 +1113,7 @@ public class MultiplayerSession : MonoBehaviour
 public static class MpConfig
 {
     public const int MaxPlayers = 4;
-    public const int ProtocolVersion = 4; // 4: State carries team score spent at the revive station
+    public const int ProtocolVersion = 5; // 5: a kill's points are sent to the player who landed the hit
 
     public static int Port = 7777;
     public static int DiscoveryPort = 47777;
