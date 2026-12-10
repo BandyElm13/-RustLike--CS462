@@ -125,7 +125,7 @@ public class TestingGate : MonoBehaviour
         else if (holding) ReleasePlay();
 
         // Only the unlocked testing hub may touch speed, damage, or health. Other players keep their powerups.
-        if (unlocked) TestingCheats.Apply(blocking);
+        if (unlocked) TestingCheats.Apply();
     }
 
     private void FixedUpdate()
@@ -157,7 +157,6 @@ public class TestingGate : MonoBehaviour
         {
             Behaviour behaviour = held[i];
             if (behaviour == null || paused) continue;
-            if (behaviour is FirstPersonController && TestingCheats.Noclip) continue;
             behaviour.enabled = true;
         }
         held.Clear();
