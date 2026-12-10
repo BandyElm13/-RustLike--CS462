@@ -466,11 +466,12 @@ public class MpSpectate : MonoBehaviour
             cam.enabled = true;
             AudioListener listener = cam.GetComponent<AudioListener>();
             if (listener != null) listener.enabled = true;
-            // Spectate turns the view-model renderers off. Bring the gun and hands back.
-            Renderer[] view = cam.GetComponentsInChildren<Renderer>(true);
-            for (int i = 0; i < view.Length; i++)
-                if (view[i] != null) view[i].enabled = true;
+            // Spectate hid the view models. Put each renderer back to the state it had, so the
+            // hidden USB meshes on the arms stay hidden.
+            MpSpectateCamera.RestoreViewModels();
         }
+
+        GetComponent<FirstPersonHands>()?.ResetStack();
 
         Transform spawn = FindReviveSpawn();
         if (spawn != null)

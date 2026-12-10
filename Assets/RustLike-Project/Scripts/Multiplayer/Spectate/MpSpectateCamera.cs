@@ -1,4 +1,5 @@
 // This file was written or refactored with the assistance of AI coding tools
+using System.Collections.Generic;
 using UnityEngine;
 
 /// <summary>
@@ -137,12 +138,27 @@ public class MpSpectateCamera : MonoBehaviour
     }
 
     private static readonly RaycastHit[] hits = new RaycastHit[24];
+    // What each view-model renderer was doing before spectate hid it. Revive puts those values back.
+    private static readonly Dictionary<Renderer, bool> hiddenViews = new Dictionary<Renderer, bool>();
 
     private static void HideViewModels(Transform cameraTransform)
     {
         Renderer[] renderers = cameraTransform.GetComponentsInChildren<Renderer>(true);
         for (int i = 0; i < renderers.Length; i++)
-            if (renderers[i] != null) renderers[i].enabled = false;
+        {
+            Renderer r = renderers[i];
+            if (r == null) continue;
+            if (!hiddenViews.ContainsKey(r)) hiddenViews[r] = r.enabled;
+            r.enabled = false;
+        }
+    }
+
+    /// <summary>Put view-model renderers back to the enabled state they had before spectate.</summary>
+    public static void RestoreViewModels()
+    {
+        foreach (var kv in hiddenViews)
+            if (kv.Key != null) kv.Key.enabled = kv.Value;
+        hiddenViews.Clear();
     }
 
     private static Vector3 SafeUp(Transform t)
