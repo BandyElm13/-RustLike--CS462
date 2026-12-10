@@ -129,9 +129,18 @@ public class MpRemoteAvatar : MonoBehaviour
         if (downed != Downed)
         {
             Downed = downed;
-            beam.gameObject.SetActive(downed);
             label.text = downed ? playerName + "\n<color=#FF4A3A>DOWN - hold " + MpConfig.ReviveKey + "</color>" : playerName;
         }
+        ApplyBeam();
+    }
+
+    // The finder pillar is for a living teammate looking for someone who is down. Spectate already
+    // sits on that person, and the old pulse faded the pillar to pure white.
+    private void ApplyBeam()
+    {
+        if (beam == null) return;
+        bool show = Downed && !MpSpectate.IsSpectating;
+        if (beam.gameObject.activeSelf != show) beam.gameObject.SetActive(show);
     }
 
     private void LateUpdate()
@@ -149,14 +158,17 @@ public class MpRemoteAvatar : MonoBehaviour
         visual.localPosition = Vector3.Lerp(visual.localPosition, liePos, s);
         label.transform.localPosition = Downed ? new Vector3(0f, 0.6f, 0f) : new Vector3(0f, 1.45f, 0f);
 
-        if (Downed && beamRenderer != null)
+        ApplyBeam();
+        if (Downed && !MpSpectate.IsSpectating && beamRenderer != null)
         {
             if (beamMaterial == null)
             {
                 beamMaterial = beamRenderer.material;
                 if (!ownedMaterials.Contains(beamMaterial)) ownedMaterials.Add(beamMaterial);
             }
-            Color c = Color.Lerp(color, Color.white, 0.5f + 0.5f * Mathf.Sin(Time.time * 6f));
+            // Stay in the player's own colour. Lerping all the way to white made a white beam.
+            float pulse = 0.65f + 0.35f * Mathf.Sin(Time.time * 6f);
+            Color c = new Color(color.r * pulse, color.g * pulse, color.b * pulse, 1f);
             beamMaterial.color = c;
             if (beamMaterial.HasProperty("_BaseColor")) beamMaterial.SetColor("_BaseColor", c);
         }

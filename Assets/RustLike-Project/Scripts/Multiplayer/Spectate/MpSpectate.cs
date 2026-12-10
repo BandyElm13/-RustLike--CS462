@@ -201,6 +201,9 @@ public class MpSpectate : MonoBehaviour
         if (orbit == null) orbit = gameObject.AddComponent<MpSpectateCamera>();
         orbit.Attach(cam, sens, transform);
         orbit.enabled = true;
+        // The viewmodel camera is a layer-3 overlay bolted to this camera. Left on, it draws a
+        // streak over whoever you are watching. A normal first-person view turns it back on.
+        SetViewmodelCamera(cam, false);
 
         hud = GetComponent<MpSpectateHud>();
         if (hud == null) hud = gameObject.AddComponent<MpSpectateHud>();
@@ -397,6 +400,16 @@ public class MpSpectate : MonoBehaviour
         crosshairHidden = true;
     }
 
+    // Hands live on layer 3 and are drawn only by this overlay. Spectate moves the main camera,
+    // so the overlay moves with it and would paint those meshes onto the teammate you watch.
+    private static void SetViewmodelCamera(Camera main, bool on)
+    {
+        if (main == null) return;
+        foreach (Camera c in main.GetComponentsInChildren<Camera>(true))
+            if (c != null && c != main && c.gameObject.name == "Viewmodel Camera")
+                c.enabled = on;
+    }
+
     private void RememberCameraRest(Camera cam)
     {
         MpDowned downed = GetComponent<MpDowned>();
@@ -471,6 +484,7 @@ public class MpSpectate : MonoBehaviour
                 cam.transform.localRotation = camRestRot;
             }
             cam.enabled = true;
+            SetViewmodelCamera(cam, true);
             AudioListener listener = cam.GetComponent<AudioListener>();
             if (listener != null) listener.enabled = true;
             // Spectate hid the view models. Put each renderer back to the state it had, so the
