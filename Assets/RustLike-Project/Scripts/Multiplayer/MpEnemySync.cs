@@ -133,9 +133,8 @@ public class MpEnemySync : MonoBehaviour
         }
 
         // Dungeon: number the generated enemies in spawn order right away (before any can die), frozen until decided.
-        if (prespawned && !decided)
-            foreach (EnemyStats e in EnemyStats.ActiveEnemies)
-                if (e != null && !e.IsDead && !byStats.ContainsKey(e)) { Register(e); e.NetPuppet = true; }
+        // Also runs at the start of OnCombat, so a snapshot cannot arrive before they are registered.
+        RegisterPrespawned();
 
         // A fully dead spectator must not run the shared enemies (that would spawn a second set).
         if (MpSpectate.IsSpectating && (authority || !decided))
@@ -260,14 +259,27 @@ public class MpEnemySync : MonoBehaviour
         nextKey = 0f;
     }
 
+    private void RegisterPrespawned()
+    {
+        if (!prespawned || decided) return;
+        foreach (EnemyStats e in EnemyStats.ActiveEnemies)
+            if (e != null && !e.IsDead && !byStats.ContainsKey(e)) { Register(e); e.NetPuppet = true; }
+    }
+
     private void BecomeRemote()
     {
         decided = true;
         authority = false;
         if (wave != null) wave.NetRemote = true;
-        // Our own (hand-placed) enemies: the runner's copies replace them.
-        foreach (EnemyStats e in new List<EnemyStats>(EnemyStats.ActiveEnemies))
-            if (e != null && !byStats.ContainsKey(e)) Destroy(e.gameObject);
+        // Dungeon enemies are already the same on every PC (shared seed). Deleting the ones a snapshot
+        // beat to registration made them vanish, and SpawnPuppet cannot rebuild them (no wave prefab).
+        int destroyed = 0;
+        if (!prespawned)
+        {
+            foreach (EnemyStats e in new List<EnemyStats>(EnemyStats.ActiveEnemies))
+                if (e != null && !byStats.ContainsKey(e)) { Destroy(e.gameObject); destroyed++; }
+        }
+        Debug.Log("[Multiplayer] BecomeRemote destroyed " + destroyed + " enemies" + (prespawned ? " (prespawned dungeon set kept)." : "."));
     }
 
     // Session over (host left): keep playing solo with the enemies where they are.
@@ -452,6 +464,7 @@ public class MpEnemySync : MonoBehaviour
 
     private void OnCombat(int from, MpReader r)
     {
+        RegisterPrespawned();
         int sub = r.Int();
         if (sub == SubHurt) { int dmg = r.Int(); string sc = r.Str(); if (sc == scene) HurtLocal(dmg); return; }
         if (r.Str() != scene) return;
