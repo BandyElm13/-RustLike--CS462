@@ -12,7 +12,7 @@ using UnityEngine.UI;
 /// mission scene finishes loading, in singleplayer and multiplayer. Nothing in this folder is
 /// placed in a scene: it builds its own hologram when the game starts.
 /// </summary>
-[DefaultExecutionOrder(10000)]
+[DefaultExecutionOrder(-32000)]
 public class TestingGate : MonoBehaviour
 {
     private const string ModName = "Tyler123";
@@ -39,6 +39,7 @@ public class TestingGate : MonoBehaviour
     private bool unlocked;
     private bool blocking;
     private bool holding;
+    private bool heldBody;
     private readonly List<Behaviour> held = new List<Behaviour>();
 
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
@@ -111,50 +112,78 @@ public class TestingGate : MonoBehaviour
             hub.SetOpen(!hub.IsOpen);
 
         blocking = (promptRoot != null && promptRoot.activeSelf) || (hub != null && hub.IsOpen);
+        // This script runs before the player, so look never sees the mouse while the hub is up.
+        if (blocking) FreezePlay();
         if (hub != null && hub.IsOpen) hub.Tick();
         if (chip != null) chip.SetActive(unlocked && !blocking && !PauseMenu.IsPaused);
     }
 
     private void LateUpdate()
     {
-        if (blocking)
-        {
-            holding = true;
-            LockKind<FirstPersonController>();
-            LockKind<PlayerShooting>();
-            Cursor.lockState = CursorLockMode.None;
-            Cursor.visible = true;
-        }
-        else if (holding)
-        {
-            holding = false;
-            bool paused = PauseMenu.IsPaused;
-            for (int i = 0; i < held.Count; i++)
-            {
-                Behaviour behaviour = held[i];
-                if (behaviour == null || paused) continue;
-                if (behaviour is FirstPersonController && TestingCheats.Noclip) continue;
-                behaviour.enabled = true;
-            }
-            held.Clear();
-            if (!paused)
-            {
-                Cursor.lockState = CursorLockMode.Locked;
-                Cursor.visible = false;
-            }
-        }
+        // Anything that turned look back on this frame (spectate, a revive) is switched off again.
+        if (blocking) FreezePlay();
+        else if (holding) ReleasePlay();
 
         // Only the unlocked testing hub may touch speed, damage, or health. Other players keep their powerups.
         if (unlocked) TestingCheats.Apply(blocking);
     }
 
-    private void LockKind<T>() where T : Behaviour
+    private void FixedUpdate()
+    {
+        if (!blocking) return;
+        Transform player = ShipCinematics.FindPlayer();
+        FirstPersonController controller = player != null ? player.GetComponent<FirstPersonController>() : null;
+        if (controller != null) controller.HoldStill();
+        heldBody = true;
+    }
+
+    private void FreezePlay()
+    {
+        holding = true;
+        Suppress<FirstPersonController>();
+        Suppress<PlayerShooting>();
+        // Spectate turns the camera with the mouse from its own Update. Stop that too.
+        Suppress<MpSpectate>();
+        Suppress<MpSpectateCamera>();
+        Cursor.lockState = CursorLockMode.None;
+        Cursor.visible = true;
+    }
+
+    private void ReleasePlay()
+    {
+        holding = false;
+        bool paused = PauseMenu.IsPaused;
+        for (int i = 0; i < held.Count; i++)
+        {
+            Behaviour behaviour = held[i];
+            if (behaviour == null || paused) continue;
+            if (behaviour is FirstPersonController && TestingCheats.Noclip) continue;
+            behaviour.enabled = true;
+        }
+        held.Clear();
+
+        if (heldBody && !paused && !MpDowned.IsDown && !MpSpectate.IsSpectating)
+        {
+            Transform player = ShipCinematics.FindPlayer();
+            FirstPersonController controller = player != null ? player.GetComponent<FirstPersonController>() : null;
+            if (controller != null) controller.ReleaseHold();
+        }
+        heldBody = false;
+
+        if (!paused)
+        {
+            Cursor.lockState = CursorLockMode.Locked;
+            Cursor.visible = false;
+        }
+    }
+
+    private void Suppress<T>() where T : Behaviour
     {
         foreach (T behaviour in FindObjectsByType<T>(FindObjectsInactive.Exclude, FindObjectsSortMode.None))
         {
-            if (behaviour == null || !behaviour.enabled || held.Contains(behaviour)) continue;
+            if (behaviour == null || !behaviour.enabled) continue;
+            if (!held.Contains(behaviour)) held.Add(behaviour);
             behaviour.enabled = false;
-            held.Add(behaviour);
         }
     }
 
