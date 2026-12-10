@@ -41,6 +41,7 @@ public class TestingGate : MonoBehaviour
     private bool holding;
     private bool heldBody;
     private readonly List<Behaviour> held = new List<Behaviour>();
+    private EventSystem ownedEvents;
 
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
     private static void Boot()
@@ -68,6 +69,8 @@ public class TestingGate : MonoBehaviour
         hub.Build(canvas);
         BuildPrompt(canvas);
         BuildChip(canvas);
+        CreateEventSystem();
+        gameObject.AddComponent<TestingPointerLock>();
 
         SceneManager.sceneLoaded += OnSceneLoaded;
     }
@@ -104,6 +107,8 @@ public class TestingGate : MonoBehaviour
 
     private void Update()
     {
+        // Planet and dungeon scenes have no EventSystem. Without one, the hub draws and every button ignores the mouse.
+        EnsurePointer();
         TestingOrders.Listen();
         if (!unlocked && (promptRoot == null || !promptRoot.activeSelf) && !LoadingScreen.IsLoading && GameplayScene() && IsModUser())
             ShowPrompt();
@@ -205,7 +210,7 @@ public class TestingGate : MonoBehaviour
 
     private void ShowPrompt()
     {
-        EnsureEventSystem();
+        EnsurePointer();
         if (promptStatus != null) promptStatus.text = "";
         if (password != null) password.text = "";
         promptRoot.SetActive(true);
@@ -252,11 +257,46 @@ public class TestingGate : MonoBehaviour
         chip.SetActive(false);
     }
 
-    private static void EnsureEventSystem()
+    private void CreateEventSystem()
     {
-        if (FindAnyObjectByType<EventSystem>() != null) return;
-        GameObject system = new GameObject("EventSystem");
-        system.AddComponent<EventSystem>();
+        // Kept on this object so a scene change cannot delete the only thing that delivers button clicks.
+        GameObject system = new GameObject("TestingEventSystem");
+        system.SetActive(false);
+        system.transform.SetParent(transform, false);
+        ownedEvents = system.AddComponent<EventSystem>();
         system.AddComponent<StandaloneInputModule>();
+    }
+
+    private void EnsurePointer()
+    {
+        if (ownedEvents == null) return;
+
+        bool sceneHasOne = false;
+        foreach (EventSystem system in FindObjectsByType<EventSystem>(FindObjectsInactive.Exclude, FindObjectsSortMode.None))
+        {
+            if (system == null || system == ownedEvents) continue;
+            sceneHasOne = true;
+            if (system.GetComponent<BaseInputModule>() == null)
+                system.gameObject.AddComponent<StandaloneInputModule>();
+        }
+
+        // A scene EventSystem (main menu, death, pause) already owns clicks. Two of them fight and neither hits the button.
+        if (ownedEvents.gameObject.activeSelf == sceneHasOne)
+            ownedEvents.gameObject.SetActive(!sceneHasOne);
+    }
+}
+
+/// <summary>
+/// Runs after gameplay scripts that lock the cursor. A locked cursor makes the UI ignore the mouse,
+/// so the hub can be on screen while none of its buttons accept a click.
+/// </summary>
+[DefaultExecutionOrder(32000)]
+public class TestingPointerLock : MonoBehaviour
+{
+    private void LateUpdate()
+    {
+        if (!TestingGate.Blocking) return;
+        Cursor.lockState = CursorLockMode.None;
+        Cursor.visible = true;
     }
 }
