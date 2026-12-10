@@ -139,10 +139,9 @@ public class MpEnemySync : MonoBehaviour
         RegisterPrespawned();
 
         // A fully dead spectator must not run the shared enemies (that would spawn a second set).
-        // Flush first, so kills they had already landed are awarded to them and not to whoever takes over.
+        // In the dungeon that tick also kept the run going after the whole team was dead.
         if (MpSpectate.IsSpectating && (authority || !decided))
         {
-            if (authority) RunnerTick();
             foreach (EnemyStats e in new List<EnemyStats>(EnemyStats.ActiveEnemies))
                 if (e != null) e.NetPuppet = true;
             BecomeRemote();

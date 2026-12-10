@@ -774,22 +774,20 @@ public class MultiplayerSession : MonoBehaviour
         foreach (var kv in clients) if (kv.Key != id) kv.Value.Send(msg);
     }
 
-    // Everyone is down or dead (and someone is still waiting): normal game over for all.
+    // Nobody left standing (down, dead, or spectating): death screen for the whole team.
+    // A dungeon wipe used to do nothing once the last player had already left the bleed state.
     private void CheckAllDown()
     {
-        if (Time.unscaledTime < allDownCooldown) return;
-        bool anyDowned = false;
+        if (Time.unscaledTime < allDownCooldown || players.Count == 0) return;
         foreach (MpPlayer p in players)
         {
-            bool spectating = p.Id == localId && MpSpectate.IsSpectating;
+            bool spectating = p.Id == localId && (MpSpectate.IsSpectating || MpSpectate.WaitingForDeathScreen);
             bool down = (p.Id == localId ? MpDowned.IsDown : p.Downed) && !spectating;
             bool dead = p.Id == localId
                 ? SceneManager.GetActiveScene().name == MpConfig.DeathScene || spectating
                 : p.Dead;
             if (!down && !dead) return; // someone can still revive
-            if (down) anyDowned = true;
         }
-        if (!anyDowned) return;
         allDownCooldown = Time.unscaledTime + 3f;
         Broadcast(new MpWriter(MpMsg.AllDown).ToArray());
         AllDownReceived?.Invoke();
@@ -925,7 +923,7 @@ public class MultiplayerSession : MonoBehaviour
 
         string scene = SceneManager.GetActiveScene().name;
         me.Scene = scene;
-        me.Dead = scene == MpConfig.DeathScene || MpSpectate.IsSpectating;
+        me.Dead = scene == MpConfig.DeathScene || MpSpectate.IsSpectating || MpSpectate.WaitingForDeathScreen;
         me.Downed = MpDowned.IsDown && !me.Dead;
         me.BleedOutLeft = MpDowned.BleedOutLeft;
         me.Health = Mathf.Max(0, PlayerStats.currentPlayerHealth);

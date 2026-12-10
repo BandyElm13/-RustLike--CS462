@@ -23,6 +23,9 @@ public class MpSpectate : MonoBehaviour
     public static bool PendingStationRevive { get; private set; }
     // FullyDead covers scene loads that are not our own follow (a teammate leaves the planet and lands again).
     public static bool IsSpectating => !PendingStationRevive && (FullyDead || WillResume || (current != null && current.spectating));
+    /// <summary>The team wipe already happened. Stay dead until the death screen is actually loading.</summary>
+    public static bool WaitingForDeathScreen => dieAfterLoad || goingToDeath;
+    private static bool goingToDeath;
     /// <summary>The next scene load should come back into spectate (following a teammate across scenes).</summary>
     public static bool WillResume { get; private set; }
     public static MpPlayer Watched => current != null ? current.watched : null;
@@ -61,6 +64,7 @@ public class MpSpectate : MonoBehaviour
         WillResume = false;
         resumeTargetId = -1;
         dieAfterLoad = false;
+        goingToDeath = false;
     }
 
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
@@ -79,6 +83,7 @@ public class MpSpectate : MonoBehaviour
             PendingStationRevive = false;
             WillResume = false;
             dieAfterLoad = false;
+            goingToDeath = false;
             resumeTargetId = -1;
         }
     }
@@ -147,13 +152,20 @@ public class MpSpectate : MonoBehaviour
         if (stats == null) return false;
         if (dieAfterLoad)
         {
-            dieAfterLoad = false;
-            FullyDead = false;
-            WillResume = false;
-            resumeTargetId = -1;
+            // The dungeon (or whoever we followed) is still finishing its load. Starting the death
+            // screen now is ignored, and clearing FullyDead here spawned a living player in the dungeon.
             stats.isDead = true;
             PlayerStats.currentPlayerHealth = 0;
-            stats.ShowDeathScreen();
+            Behaviour waitMove = stats.GetComponent<FirstPersonController>();
+            if (waitMove != null) waitMove.enabled = false;
+            Behaviour waitGun = stats.GetComponent<PlayerShooting>();
+            if (waitGun != null) waitGun.enabled = false;
+            foreach (FirstPersonHand hand in stats.GetComponentsInChildren<FirstPersonHand>(true))
+                if (hand != null) hand.gameObject.SetActive(false);
+            MpSpectate s = stats.GetComponent<MpSpectate>();
+            if (s == null) s = stats.gameObject.AddComponent<MpSpectate>();
+            s.stats = stats;
+            if (!LoadingScreen.IsLoading) s.EndToDeath();
             return true;
         }
         // Stay dead across every scene load, not only the ones spectate itself started.
@@ -240,6 +252,13 @@ public class MpSpectate : MonoBehaviour
 
     private void Update()
     {
+        // Everyone died while a scene load was still up (the dungeon wipe). Start the death screen
+        // once that load finishes, and stay dead until it does.
+        if (dieAfterLoad && !LoadingScreen.IsLoading)
+        {
+            EndToDeath();
+            return;
+        }
         if (!spectating || ending) return;
 
         if (!MultiplayerSession.InGame) { EndToDeath(); return; }
@@ -383,6 +402,7 @@ public class MpSpectate : MonoBehaviour
         spectating = false;
         FullyDead = false;
         dieAfterLoad = false;
+        goingToDeath = true;
         WillResume = false;
         resumeTargetId = -1;
         Unhook();
