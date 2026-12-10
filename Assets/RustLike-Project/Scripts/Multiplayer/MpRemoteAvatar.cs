@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using TMPro;
 using UnityEngine;
 
@@ -23,6 +24,8 @@ public class MpRemoteAvatar : MonoBehaviour
     private bool hasTarget;
     private Color color;
     private string playerName;
+    private Material beamMaterial;
+    private readonly List<Material> ownedMaterials = new List<Material>();
 
     public static MpRemoteAvatar Create(MpPlayer p, Vector3 scale)
     {
@@ -91,6 +94,7 @@ public class MpRemoteAvatar : MonoBehaviour
             m.color = c;
             if (m.HasProperty("_BaseColor")) m.SetColor("_BaseColor", c);
             r.sharedMaterial = m;
+            ownedMaterials.Add(m);
         }
         return g;
     }
@@ -147,15 +151,26 @@ public class MpRemoteAvatar : MonoBehaviour
 
         if (Downed && beamRenderer != null)
         {
+            if (beamMaterial == null)
+            {
+                beamMaterial = beamRenderer.material;
+                if (!ownedMaterials.Contains(beamMaterial)) ownedMaterials.Add(beamMaterial);
+            }
             Color c = Color.Lerp(color, Color.white, 0.5f + 0.5f * Mathf.Sin(Time.time * 6f));
-            Material m = beamRenderer.material;
-            m.color = c;
-            if (m.HasProperty("_BaseColor")) m.SetColor("_BaseColor", c);
+            beamMaterial.color = c;
+            if (beamMaterial.HasProperty("_BaseColor")) beamMaterial.SetColor("_BaseColor", c);
         }
 
         // name faces the camera
         Camera cam = MpGameScene.ViewCamera;
         if (cam != null)
             label.transform.rotation = Quaternion.LookRotation(label.transform.position - cam.transform.position, cam.transform.up);
+    }
+
+    private void OnDestroy()
+    {
+        for (int i = 0; i < ownedMaterials.Count; i++)
+            if (ownedMaterials[i] != null) Destroy(ownedMaterials[i]);
+        ownedMaterials.Clear();
     }
 }
