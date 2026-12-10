@@ -306,8 +306,9 @@ public class MpEnemySync : MonoBehaviour
     private NetEnemy Register(EnemyStats e)
     {
         if (byStats.TryGetValue(e, out NetEnemy n)) { n.WaveEnemy |= wave != null && wave.NetIsWaveEnemy(e); return n; }
-        // Dungeon ids are the same on every PC (spawn order); otherwise prefixed with the runner's id so they never clash.
-        int prefix = prespawned ? 0 : MultiplayerSession.LocalId * 1000000;
+        // Dungeon ids are the same on every PC (spawn order). Otherwise prefix with (runner id + 1) so the
+        // host (id 0) does not collide with the 1..n ids used by prespawned enemies and dungeon powerups.
+        int prefix = prespawned ? 0 : (MultiplayerSession.LocalId + 1) * 1000000;
         n = new NetEnemy
         {
             Id = prefix + nextLocalId++,

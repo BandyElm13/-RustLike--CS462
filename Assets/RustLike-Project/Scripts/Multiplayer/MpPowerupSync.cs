@@ -7,7 +7,8 @@ using UnityEngine.SceneManagement;
 /// <summary>
 /// Multiplayer: everyone in a scene sees the same powerups (added next to MpGameScene; does nothing in solo).
 ///  - Every world powerup gets an id that is the same on every PC. Dungeon powerups are built from the shared
-///    seed, so they are numbered 1, 2, 3... in spawn order. Spawned / dropped ones get "player id * 1000000 + n".
+///    seed, so they are numbered 1, 2, 3... in spawn order. Spawned / dropped ones get "(player id + 1) * 1000000 + n"
+///    so the host (id 0) does not reuse 1, 2, 3.
 ///  - The planet's PowerupSpawner only runs on one player (the lowest id in the scene); every new powerup it
 ///    makes, and every dropped one, is sent to the others, who make a copy (dropped ones fall the same way).
 ///  - Grabbing one removes it for everybody.
@@ -59,7 +60,7 @@ public class MpPowerupSync : MonoBehaviour
     public static void Spawned(Powerup p, Vector3 velocity)
     {
         if (active == null || p == null) return;
-        int id = MultiplayerSession.LocalId * 1000000 + ++active.nextId;
+        int id = (MultiplayerSession.LocalId + 1) * 1000000 + ++active.nextId;
         active.Register(p, id);
         Send(active.Writer(SubSpawn).Int(id).Int((int)p.Type).Vec(p.transform.position).Rot(p.transform.rotation).Vec(velocity));
     }
