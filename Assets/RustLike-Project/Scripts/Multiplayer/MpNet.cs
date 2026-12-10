@@ -32,6 +32,7 @@ public enum MpMsg : byte
     Ended,       // host -> all: session closed
     Combat,      // both ways: shared enemies (from, to [-1 = everyone], then MpEnemySync data; relayed by host)
     StationRevive, // reviver -> host -> all: pay the team score and bring a dead player back at the hub station
+    ReviveReply,   // host -> reviver: bool accepted, target id
 }
 
 public sealed class MpWriter

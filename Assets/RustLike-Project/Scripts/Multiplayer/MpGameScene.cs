@@ -62,6 +62,7 @@ public class MpGameScene : MonoBehaviour
         if (hub != null) gameObject.AddComponent<MpHubSync>();
         MultiplayerSession.PlayerEvent += OnPlayerEvent;
         MultiplayerSession.CombatReceived += OnCombat;
+        MultiplayerSession.ReviveAnswered += OnReviveAnswered;
         PowerupEffects.LaserFired += OnLaserFired;
 
         canvas = HoloPanel.CreateCanvas(transform, "MP_Game_Canvas", 60);
@@ -85,6 +86,7 @@ public class MpGameScene : MonoBehaviour
     {
         MultiplayerSession.PlayerEvent -= OnPlayerEvent;
         MultiplayerSession.CombatReceived -= OnCombat;
+        MultiplayerSession.ReviveAnswered -= OnReviveAnswered;
         PowerupEffects.LaserFired -= OnLaserFired;
         if (shooting != null) shooting.Fired -= OnFired;
         if (Instance == this) Instance = null;
@@ -219,10 +221,16 @@ public class MpGameScene : MonoBehaviour
         if (k >= 1f)
         {
             MultiplayerSession.SendRevive(target.PlayerId);
-            MpToast.Show("You revived " + (p != null ? p.RichName : "a teammate"), HoloPanel.Bright, 3f, p?.Color);
             holdTime = 0f;
             reviveCooldown = Time.unscaledTime + 1.5f;
         }
+    }
+
+    private void OnReviveAnswered(int targetId, bool accept)
+    {
+        if (!accept) return;
+        MpPlayer p = MultiplayerSession.Find(targetId);
+        MpToast.Show("You revived " + (p != null ? p.RichName : "a teammate"), HoloPanel.Bright, 3f, p?.Color);
     }
 
     // ------------------------------------------------------------------ finder markers (downed teammates)

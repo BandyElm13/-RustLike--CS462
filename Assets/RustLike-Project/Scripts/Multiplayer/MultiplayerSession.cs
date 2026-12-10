@@ -75,6 +75,7 @@ public class MultiplayerSession : MonoBehaviour
     public static event Action<string> JoinFailed;         // reason
     public static event Action<MpHubKind, string, float, int> HubCommand; // kind, planet, fuel after, from id
     public static event Action<int> ReviveReceived;        // reviver id (sent to the downed player)
+    public static event Action<int, bool> ReviveAnswered; // target id, accepted (sent back to the reviver)
     public static event Action AllDownReceived;
     public static event Action<MpPlayer, string> PlayerEvent; // "down", "up", "dead", "joined", "left"
     public static event Action<int, MpReader> CombatReceived; // (from player id, data) for MpEnemySync
@@ -102,7 +103,7 @@ public class MultiplayerSession : MonoBehaviour
     {
         Instance = null;
         LobbyChanged = null; ChatLine = null; SessionEnded = null; JoinFailed = null; CombatReceived = null;
-        HubCommand = null; ReviveReceived = null; AllDownReceived = null; PlayerEvent = null;
+        HubCommand = null; ReviveReceived = null; ReviveAnswered = null; AllDownReceived = null; PlayerEvent = null;
     }
 
     // Created automatically: no scene setup needed.
@@ -486,7 +487,7 @@ public class MultiplayerSession : MonoBehaviour
     {
         var s = Instance;
         if (!InGame) return;
-        if (s.isHost) s.RouteRevive(LocalId, targetId);
+        if (s.isHost) s.HostRevive(LocalId, targetId);
         else s.hostConn?.Send(new MpWriter(MpMsg.Revive).Int(LocalId).Int(targetId).ToArray());
     }
 
@@ -512,6 +513,21 @@ public class MultiplayerSession : MonoBehaviour
         if (!s.isHost) { s.hostConn?.Send(msg); return; }
         if (to == -1) s.Broadcast(msg);
         else if (to != s.localId && s.clients.TryGetValue(to, out MpLink c)) c.Send(msg);
+    }
+
+    private void HostRevive(int reviverId, int targetId)
+    {
+        MpPlayer target = Find(targetId);
+        bool accept = target != null && targetId != reviverId && target.Downed && !target.Dead;
+        if (accept) RouteRevive(reviverId, targetId);
+        ReplyRevive(reviverId, targetId, accept);
+    }
+
+    private void ReplyRevive(int reviverId, int targetId, bool accept)
+    {
+        if (reviverId == localId) { ReviveAnswered?.Invoke(targetId, accept); return; }
+        if (clients.TryGetValue(reviverId, out MpLink c))
+            c.Send(new MpWriter(MpMsg.ReviveReply).Bool(accept).Int(targetId).ToArray());
     }
 
     private void RouteRevive(int reviverId, int targetId)
@@ -651,7 +667,7 @@ public class MultiplayerSession : MonoBehaviour
                 }
                 case MpMsg.Revive:
                     r.Int();
-                    RouteRevive(from.Id, r.Int());
+                    HostRevive(from.Id, r.Int());
                     break;
                 case MpMsg.StationRevive:
                     HostStationRevive(from.Id, r.Int());
@@ -823,6 +839,13 @@ public class MultiplayerSession : MonoBehaviour
                     int reviver = r.Int();
                     int target = r.Int();
                     if (target == localId) ReviveReceived?.Invoke(reviver);
+                    break;
+                }
+                case MpMsg.ReviveReply:
+                {
+                    bool accept = r.Bool();
+                    int target = r.Int();
+                    ReviveAnswered?.Invoke(target, accept);
                     break;
                 }
                 case MpMsg.StationRevive:
