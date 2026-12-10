@@ -944,21 +944,8 @@ MonoBehaviour:
   dayLengthSeconds: 300
   timeScale: 1
   orbitAxis: {x: 0, y: 0.2, z: 1}
-  keepStartDistance: 1
-  orbitRadius: 600
   nightSpeedMultiplier: 1
   player: {fileID: 0}
-  noFogMaterial: {fileID: 2100000, guid: c8e79accb2f21df9246f45259a21b654, type: 2}
-  starColor: {r: 1, g: 0.95, b: 0.85, a: 1}
-  starIntensity: 6
-  glowMaterial: {fileID: 0}
-  glowColor: {r: 1, g: 0.75, b: 0.45, a: 1}
-  glowIntensity: 1.5
-  glowSize: 6
-  addBloom: 1
-  bloomIntensity: 1.2
-  bloomThreshold: 1.1
-  bloomScatter: 0.75
 --- !u!1 &867907597
 GameObject:
   m_ObjectHideFlags: 0
@@ -1491,23 +1478,6 @@ MonoBehaviour:
   sunLight: {fileID: 0}
   surfaceFadeRadii: {x: 1.35, y: 1.9}
   lookBaked: 1
-  skyboxBeforeBake: {fileID: 2100000, guid: 8401881fcb9afd34eb383fc90bbbbddc, type: 2}
-  bakedSources:
-  - {fileID: 2100000, guid: 4ff4d640c48d74e41a619d0e5a82798c, type: 2}
-  - {fileID: 2100000, guid: 64927ebedacf6364e862856d7cc318d1, type: 2}
-  - {fileID: 2100000, guid: 9257ea5dc1ccb084a84fbc8d7bde9717, type: 2}
-  - {fileID: 2100000, guid: 18ec5123ab1b37446998bf1b1228a0c0, type: 2}
-  - {fileID: 2100000, guid: 58580be5a1ee44d42a9966d48abb8758, type: 2}
-  - {fileID: 2100000, guid: 31321ba15b8f8eb4c954353edc038b1d, type: 2}
-  - {fileID: 2100000, guid: 05be1e98d1d871047a9047bee32bf1c7, type: 2}
-  bakedMaterials:
-  - {fileID: 2100000, guid: f7b1c083f6ebfdc4dba2303196177761, type: 2}
-  - {fileID: 2100000, guid: c69fb2c6e225e30469f0ee0ac449d103, type: 2}
-  - {fileID: 2100000, guid: aef2ee2f9d8ae3343ad60b9ac3dc0b2b, type: 2}
-  - {fileID: 2100000, guid: b99e4c6eb32bd1241a9480fe9a2d89d7, type: 2}
-  - {fileID: 2100000, guid: 3c880d21de63b284887dad47b709c549, type: 2}
-  - {fileID: 2100000, guid: 0dff93c76e225174093cd18bc0ea2ad0, type: 2}
-  - {fileID: 2100000, guid: f83003e0d888b2a4cb79e8b02b67df6d, type: 2}
   tintSurface: 1
   toneStrength: 0.8
   rustTint: {r: 1.2, g: 0.85, b: 0.62, a: 1}
@@ -1560,6 +1530,8 @@ MonoBehaviour:
   fissureColor: {r: 0.45, g: 1, b: 0.12, a: 1}
   fissureBrightness: 2.2
   fissureLight: 1
+  fissureGlowLight: 0.5
+  fissureGlowRange: 7
   groundMask:
     serializedVersion: 2
     m_Bits: 4294967295
@@ -1619,6 +1591,10 @@ PrefabInstance:
     serializedVersion: 3
     m_TransformParent: {fileID: 0}
     m_Modifications:
+    - target: {fileID: 659845046497574071, guid: 89b6cb96ee51fa540baa45f7f2623e73, type: 3}
+      propertyPath: m_Enabled
+      value: 0
+      objectReference: {fileID: 0}
     - target: {fileID: 8191988133873975232, guid: 89b6cb96ee51fa540baa45f7f2623e73, type: 3}
       propertyPath: m_RenderPostProcessing
       value: 1

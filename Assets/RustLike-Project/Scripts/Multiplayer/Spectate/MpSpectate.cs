@@ -162,10 +162,10 @@ public class MpSpectate : MonoBehaviour
             if (waitGun != null) waitGun.enabled = false;
             foreach (FirstPersonHand hand in stats.GetComponentsInChildren<FirstPersonHand>(true))
                 if (hand != null) hand.gameObject.SetActive(false);
-            MpSpectate s = stats.GetComponent<MpSpectate>();
-            if (s == null) s = stats.gameObject.AddComponent<MpSpectate>();
-            s.stats = stats;
-            if (!LoadingScreen.IsLoading) s.EndToDeath();
+            MpSpectate spec = stats.GetComponent<MpSpectate>();
+            if (spec == null) spec = stats.gameObject.AddComponent<MpSpectate>();
+            spec.stats = stats;
+            if (!LoadingScreen.IsLoading) spec.EndToDeath();
             return true;
         }
         // Stay dead across every scene load, not only the ones spectate itself started.
