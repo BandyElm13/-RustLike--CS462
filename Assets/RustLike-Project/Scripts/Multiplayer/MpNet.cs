@@ -97,13 +97,14 @@ public abstract class MpLink
     public abstract void Close();
 }
 
-/// <summary>One TCP connection: length-prefixed messages, a background reader thread.</summary>
+/// <summary>One TCP connection: length-prefixed messages, a background reader thread and a background writer thread.</summary>
 public sealed class MpConnection : MpLink
 {
     private readonly TcpClient client;
     private readonly NetworkStream stream;
     private readonly ConcurrentQueue<MpEvent> inbox;
-    private readonly object sendLock = new object();
+    private readonly ConcurrentQueue<byte[]> outbound = new ConcurrentQueue<byte[]>();
+    private readonly AutoResetEvent outboundReady = new AutoResetEvent(false);
     private int closed;
     private int reported;
 
@@ -117,6 +118,8 @@ public sealed class MpConnection : MpLink
         try { Address = ((IPEndPoint)client.Client.RemoteEndPoint).Address.ToString(); } catch { Address = "?"; }
         var t = new Thread(ReadLoop) { IsBackground = true, Name = "MpConnection " + id };
         t.Start();
+        var w = new Thread(WriteLoop) { IsBackground = true, Name = "MpConnection send " + id };
+        w.Start();
     }
 
     private void ReadLoop()
@@ -157,21 +160,30 @@ public sealed class MpConnection : MpLink
     public override bool Send(byte[] payload)
     {
         if (closed != 0 || payload == null) return false;
+        outbound.Enqueue(payload);
+        outboundReady.Set();
+        return true;
+    }
+
+    // A slow client blocks this thread, not Unity. Messages stay length-prefixed (4 byte count, then payload).
+    private void WriteLoop()
+    {
         try
         {
-            byte[] len = BitConverter.GetBytes(payload.Length);
-            lock (sendLock)
+            while (closed == 0)
             {
+                if (!outbound.TryDequeue(out byte[] payload))
+                {
+                    outboundReady.WaitOne(100);
+                    continue;
+                }
+                byte[] len = BitConverter.GetBytes(payload.Length);
                 stream.Write(len, 0, 4);
                 stream.Write(payload, 0, payload.Length);
             }
-            return true;
         }
-        catch
-        {
-            Close();
-            return false;
-        }
+        catch { }
+        finally { Close(); }
     }
 
     public override void Close()
