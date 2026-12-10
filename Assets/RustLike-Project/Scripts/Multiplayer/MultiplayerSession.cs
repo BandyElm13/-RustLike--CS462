@@ -64,6 +64,8 @@ public class MultiplayerSession : MonoBehaviour
     public static string Status => Instance != null ? Instance.status : "";
     public static int HostPort => Instance != null ? Instance.port : MpConfig.Port;
     public static bool HostHasPassword => Instance != null && !string.IsNullOrEmpty(Instance.password);
+    /// <summary>Random id for this host session. LAN beacons and the Steam lobby share it so Join lists the game once.</summary>
+    public static string SessionId => Instance != null ? Instance.sessionId : "";
 
     public static event Action LobbyChanged;
     /// <summary>Ask the menus to refresh (e.g. the Steam lobby opened).</summary>
@@ -121,6 +123,7 @@ public class MultiplayerSession : MonoBehaviour
     private readonly List<MpPlayer> players = new List<MpPlayer>();
     private string status = "";
     private string password = "";
+    private string sessionId = "";
     private int port;
     private int departedScore;   // score of players who left mid-game (stays in the team total)
     private int teamSpent;       // points paid at the hub revive station (taken off the team total)
@@ -178,7 +181,8 @@ public class MultiplayerSession : MonoBehaviour
         {
             // Back at the main menu from a game (quit from pause, or after the death screen): leave the session.
             if (phase == MpPhase.Game) Leave();
-            new GameObject("Multiplayer Menu").AddComponent<MpMainMenu>();
+            if (FindAnyObjectByType<MpMainMenu>() == null)
+                new GameObject("Multiplayer Menu").AddComponent<MpMainMenu>();
             return;
         }
 
@@ -208,6 +212,7 @@ public class MultiplayerSession : MonoBehaviour
         s.isHost = true;
         s.port = tcpPort;
         s.password = pass ?? "";
+        s.sessionId = Guid.NewGuid().ToString("N");
         s.localId = 0;
         s.players.Clear();
         s.players.Add(new MpPlayer { Id = 0, Name = CleanName(userName), Slot = 0, IsHost = true });
@@ -307,6 +312,7 @@ public class MultiplayerSession : MonoBehaviour
         localId = -1;
         players.Clear();
         password = "";
+        sessionId = "";
         status = "";
         viaSteam = false;
         teamSpent = 0;
@@ -527,7 +533,7 @@ public class MultiplayerSession : MonoBehaviour
             {
                 nextBeacon = Time.unscaledTime + 1f;
                 MpPlayer me = Local;
-                beacon.Broadcast(port, me != null ? me.Name : "Host", players.Count, HostHasPassword, phase == MpPhase.Lobby);
+                beacon.Broadcast(port, me != null ? me.Name : "Host", players.Count, HostHasPassword, phase == MpPhase.Lobby, sessionId);
             }
         }
         else

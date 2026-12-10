@@ -243,6 +243,7 @@ public sealed class MpFoundGame
     public int Players;
     public bool HasPassword;
     public bool InLobby;
+    public string SessionId;
     public float LastSeen; // Time.realtimeSinceStartup when last heard (set on main thread)
     public string Key => Address + ":" + Port;
 }
@@ -290,13 +291,14 @@ public sealed class MpLanDiscovery
     }
 
     // ---- host
-    public void Broadcast(int tcpPort, string hostName, int players, bool hasPassword, bool inLobby)
+    public void Broadcast(int tcpPort, string hostName, int players, bool hasPassword, bool inLobby, string sessionId)
     {
         try
         {
             if (udp == null) { udp = new UdpClient(); udp.EnableBroadcast = true; }
             string msg = string.Join("|", Tag, MpConfig.ProtocolVersion.ToString(), tcpPort.ToString(),
-                (hostName ?? "").Replace("|", "/"), players.ToString(), hasPassword ? "1" : "0", inLobby ? "1" : "0");
+                (hostName ?? "").Replace("|", "/"), players.ToString(), hasPassword ? "1" : "0", inLobby ? "1" : "0",
+                (sessionId ?? "").Replace("|", ""));
             byte[] bytes = Encoding.UTF8.GetBytes(msg);
             udp.Send(bytes, bytes.Length, new IPEndPoint(IPAddress.Broadcast, MpConfig.DiscoveryPort));
             // also each network's own broadcast address: Windows sends 255.255.255.255 out of ONE adapter only,
@@ -337,7 +339,7 @@ public sealed class MpLanDiscovery
                 IPEndPoint from = new IPEndPoint(IPAddress.Any, 0);
                 byte[] data = udp.Receive(ref from);
                 string[] p = Encoding.UTF8.GetString(data).Split('|');
-                if (p.Length < 7 || p[0] != Tag || p[1] != MpConfig.ProtocolVersion.ToString()) continue;
+                if (p.Length < 8 || p[0] != Tag || p[1] != MpConfig.ProtocolVersion.ToString()) continue;
                 heard.Enqueue(new MpFoundGame
                 {
                     Address = IPAddress.IsLoopback(from.Address) ? "127.0.0.1" : from.Address.ToString(),
@@ -346,6 +348,7 @@ public sealed class MpLanDiscovery
                     Players = int.Parse(p[4]),
                     HasPassword = p[5] == "1",
                     InLobby = p[6] == "1",
+                    SessionId = p[7],
                 });
             }
             catch { if (!listening) break; Thread.Sleep(50); }
@@ -359,7 +362,7 @@ public sealed class MpLanDiscovery
         while (heard.TryDequeue(out MpFoundGame g))
         {
             g.LastSeen = now;
-            int i = games.FindIndex(x => x.Key == g.Key || (x.Port == g.Port && x.HostName == g.HostName && g.Address == "127.0.0.1"));
+            int i = games.FindIndex(x => !string.IsNullOrEmpty(g.SessionId) && x.SessionId == g.SessionId);
             if (i >= 0) { if (g.Address == "127.0.0.1" && games[i].Address != "127.0.0.1") g.Address = games[i].Address; games[i] = g; }
             else games.Add(g);
         }
