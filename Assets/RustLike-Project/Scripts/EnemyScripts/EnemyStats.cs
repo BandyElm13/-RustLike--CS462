@@ -26,6 +26,16 @@ public class EnemyStats : MonoBehaviour
     [SerializeField] private int scoreValue = 10;
     [Tooltip("Points when killed in the dungeon (0 = same as Score Value).")]
     [SerializeField] private int dungeonScoreValue = 0;
+
+    /// <summary>Points this kill is worth. Shared enemies award this to whoever landed the hit, not the runner.</summary>
+    public int KillScore
+    {
+        get
+        {
+            bool inDungeon = dungeonScoreValue > 0 && FindAnyObjectByType<ProceduralDungeons.DungeonGenerator>() != null;
+            return inDungeon ? dungeonScoreValue : scoreValue;
+        }
+    }
     [Tooltip("Mega Laser hit: 1 = kills outright. Less (boss) = takes that fraction of max health per beam instead.")]
     [SerializeField, Range(0.05f, 1f)] private float megaLaserDamage = 1f;
 
@@ -739,8 +749,9 @@ public class EnemyStats : MonoBehaviour
         if (enemyAnimations != null)
             enemyAnimations.ForceReleaseHold();
 
-        bool inDungeon = dungeonScoreValue > 0 && FindAnyObjectByType<ProceduralDungeons.DungeonGenerator>() != null;
-        currentScore += inDungeon ? dungeonScoreValue : scoreValue;
+        // Shared enemies: MpEnemySync credits the player who landed the hit. Adding it here would give it to the runner.
+        if (!MpEnemySync.IsAuthority)
+            currentScore += KillScore;
         Debug.Log("Enemy Defeated! Global Score: " + currentScore);
 
         if (waveManager != null)

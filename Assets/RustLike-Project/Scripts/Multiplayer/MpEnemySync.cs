@@ -17,7 +17,7 @@ using UnityEngine.SceneManagement;
 /// Damage: a shot at a copy flashes it locally and is sent to the runner, who applies it (and the
 /// enemy turns on the shooter). Enemies pick the nearest player in the scene (or whoever shot them),
 /// using the normal chase/attack code; a hit on a player on another PC is sent to that PC.
-/// Score: only the runner's copy scores the kill (team total, no double counting).
+/// Score: the player who last hit a shared enemy gets the kill (team total, no double counting).
 /// </summary>
 [DefaultExecutionOrder(-40)]
 public class MpEnemySync : MonoBehaviour
@@ -45,6 +45,7 @@ public class MpEnemySync : MonoBehaviour
         public int Hp, Max, Flags; public int PendingSyncFrames;
         public int GunPhase;
         public float SwingEndAt;
+        public int LastHitFrom = -1; // player id of the last SubHit; -1 = the runner
     }
 
     private string scene;
@@ -351,7 +352,10 @@ public class MpEnemySync : MonoBehaviour
             if (!n.DieSent)
             {
                 n.DieSent = true;
-                MultiplayerSession.SendCombat(-1, MultiplayerSession.CombatWriter(-1).Int(SubDie).Str(scene).Int(n.Id));
+                int killer = n.LastHitFrom >= 0 ? n.LastHitFrom : MultiplayerSession.LocalId;
+                int points = n.Stats != null ? n.Stats.KillScore : 0;
+                MultiplayerSession.SendCombat(-1, MultiplayerSession.CombatWriter(-1).Int(SubDie).Str(scene).Int(n.Id).Int(killer).Int(points));
+                CreditKill(killer, points);
             }
             if (n.Stats == null) (gone ?? (gone = new List<int>())).Add(n.Id);
         }
@@ -481,6 +485,7 @@ public class MpEnemySync : MonoBehaviour
             {
                 int id = r.Int(), amount = r.Int();
                 if (!authority || !byId.TryGetValue(id, out NetEnemy n) || n.Stats == null || n.Stats.IsDead) return;
+                n.LastHitFrom = from;
                 n.Stats.TakeDamage(amount);
                 aggro[n.Stats] = new KeyValuePair<int, float>(from, Time.time + 8f); // turns on the shooter
                 Transform t = TargetOf(from);
@@ -490,6 +495,9 @@ public class MpEnemySync : MonoBehaviour
             case SubDie:
             {
                 int id = r.Int();
+                int killer = r.Int();
+                int points = r.Int();
+                CreditKill(killer, points);
                 if (authority || !byId.TryGetValue(id, out NetEnemy n)) return;
                 byId.Remove(id);
                 if (n.Stats != null) { byStats.Remove(n.Stats); n.Stats.NetKill(); }
@@ -558,6 +566,14 @@ public class MpEnemySync : MonoBehaviour
                 if (n.Stats != null) { byStats.Remove(n.Stats); if (!n.Stats.IsDead) Destroy(n.Stats.gameObject); }
             }
         }
+    }
+
+    // The killer's own machine adds the points. Their state packet carries the new score to everyone else.
+    private static void CreditKill(int killerId, int points)
+    {
+        if (points == 0 || killerId != MultiplayerSession.LocalId) return;
+        MpPlayer me = MultiplayerSession.Local;
+        if (me != null) me.Score += points;
     }
 
     // ------------------------------------------------------------------ hooks used by EnemyStats / WaveManager
