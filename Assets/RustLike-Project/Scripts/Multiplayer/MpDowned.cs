@@ -115,7 +115,7 @@ public class MpDowned : MonoBehaviour
         }
 
         if (overlayText != null)
-            overlayText.text = "<size=140%>YOU ARE DOWN</size>\nA teammate can revive you: they hold <color=#FFD180>" + MpConfig.ReviveKey + "</color> next to you" +
+            overlayText.text = "<size=140%>YOU ARE DOWN</size>" +
                                (MpConfig.BleedOutSeconds > 0f ? "\n<color=#FF6050>Bleeding out in " + Mathf.CeilToInt(bleedLeft) + "s</color>" : "");
     }
 
