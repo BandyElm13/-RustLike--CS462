@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using TMPro;
 using UnityEngine;
 
@@ -23,6 +24,8 @@ public class MpRemoteAvatar : MonoBehaviour
     private bool hasTarget;
     private Color color;
     private string playerName;
+    private Material beamMaterial;
+    private readonly List<Material> ownedMaterials = new List<Material>();
 
     public static MpRemoteAvatar Create(MpPlayer p, Vector3 scale)
     {
@@ -91,6 +94,7 @@ public class MpRemoteAvatar : MonoBehaviour
             m.color = c;
             if (m.HasProperty("_BaseColor")) m.SetColor("_BaseColor", c);
             r.sharedMaterial = m;
+            ownedMaterials.Add(m);
         }
         return g;
     }
@@ -125,9 +129,18 @@ public class MpRemoteAvatar : MonoBehaviour
         if (downed != Downed)
         {
             Downed = downed;
-            beam.gameObject.SetActive(downed);
             label.text = downed ? playerName + "\n<color=#FF4A3A>DOWN - hold " + MpConfig.ReviveKey + "</color>" : playerName;
         }
+        ApplyBeam();
+    }
+
+    // The finder pillar is for a living teammate looking for someone who is down. Spectate already
+    // sits on that person, and the old pulse faded the pillar to pure white.
+    private void ApplyBeam()
+    {
+        if (beam == null) return;
+        bool show = Downed && !MpSpectate.IsSpectating;
+        if (beam.gameObject.activeSelf != show) beam.gameObject.SetActive(show);
     }
 
     private void LateUpdate()
@@ -145,17 +158,31 @@ public class MpRemoteAvatar : MonoBehaviour
         visual.localPosition = Vector3.Lerp(visual.localPosition, liePos, s);
         label.transform.localPosition = Downed ? new Vector3(0f, 0.6f, 0f) : new Vector3(0f, 1.45f, 0f);
 
-        if (Downed && beamRenderer != null)
+        ApplyBeam();
+        if (Downed && !MpSpectate.IsSpectating && beamRenderer != null)
         {
-            Color c = Color.Lerp(color, Color.white, 0.5f + 0.5f * Mathf.Sin(Time.time * 6f));
-            Material m = beamRenderer.material;
-            m.color = c;
-            if (m.HasProperty("_BaseColor")) m.SetColor("_BaseColor", c);
+            if (beamMaterial == null)
+            {
+                beamMaterial = beamRenderer.material;
+                if (!ownedMaterials.Contains(beamMaterial)) ownedMaterials.Add(beamMaterial);
+            }
+            // Stay in the player's own colour. Lerping all the way to white made a white beam.
+            float pulse = 0.65f + 0.35f * Mathf.Sin(Time.time * 6f);
+            Color c = new Color(color.r * pulse, color.g * pulse, color.b * pulse, 1f);
+            beamMaterial.color = c;
+            if (beamMaterial.HasProperty("_BaseColor")) beamMaterial.SetColor("_BaseColor", c);
         }
 
         // name faces the camera
         Camera cam = MpGameScene.ViewCamera;
         if (cam != null)
             label.transform.rotation = Quaternion.LookRotation(label.transform.position - cam.transform.position, cam.transform.up);
+    }
+
+    private void OnDestroy()
+    {
+        for (int i = 0; i < ownedMaterials.Count; i++)
+            if (ownedMaterials[i] != null) Destroy(ownedMaterials[i]);
+        ownedMaterials.Clear();
     }
 }

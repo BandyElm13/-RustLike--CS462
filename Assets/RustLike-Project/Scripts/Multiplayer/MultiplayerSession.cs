@@ -64,6 +64,8 @@ public class MultiplayerSession : MonoBehaviour
     public static string Status => Instance != null ? Instance.status : "";
     public static int HostPort => Instance != null ? Instance.port : MpConfig.Port;
     public static bool HostHasPassword => Instance != null && !string.IsNullOrEmpty(Instance.password);
+    /// <summary>Random id for this host session. LAN beacons and the Steam lobby share it so Join lists the game once.</summary>
+    public static string SessionId => Instance != null ? Instance.sessionId : "";
 
     public static event Action LobbyChanged;
     /// <summary>Ask the menus to refresh (e.g. the Steam lobby opened).</summary>
@@ -73,6 +75,7 @@ public class MultiplayerSession : MonoBehaviour
     public static event Action<string> JoinFailed;         // reason
     public static event Action<MpHubKind, string, float, int> HubCommand; // kind, planet, fuel after, from id
     public static event Action<int> ReviveReceived;        // reviver id (sent to the downed player)
+    public static event Action<int, bool> ReviveAnswered; // target id, accepted (sent back to the reviver)
     public static event Action AllDownReceived;
     public static event Action<MpPlayer, string> PlayerEvent; // "down", "up", "dead", "joined", "left"
     public static event Action<int, MpReader> CombatReceived; // (from player id, data) for MpEnemySync
@@ -100,7 +103,7 @@ public class MultiplayerSession : MonoBehaviour
     {
         Instance = null;
         LobbyChanged = null; ChatLine = null; SessionEnded = null; JoinFailed = null; CombatReceived = null;
-        HubCommand = null; ReviveReceived = null; AllDownReceived = null; PlayerEvent = null;
+        HubCommand = null; ReviveReceived = null; ReviveAnswered = null; AllDownReceived = null; PlayerEvent = null;
     }
 
     // Created automatically: no scene setup needed.
@@ -121,6 +124,7 @@ public class MultiplayerSession : MonoBehaviour
     private readonly List<MpPlayer> players = new List<MpPlayer>();
     private string status = "";
     private string password = "";
+    private string sessionId = "";
     private int port;
     private int departedScore;   // score of players who left mid-game (stays in the team total)
     private int teamSpent;       // points paid at the hub revive station (taken off the team total)
@@ -138,7 +142,8 @@ public class MultiplayerSession : MonoBehaviour
     // client
     private MpLink hostConn;
     private bool viaSteam; // joining through a Steam lobby instead of TCP
-    private readonly ConcurrentQueue<MpEvent> clientInbox = new ConcurrentQueue<MpEvent>();
+    // Replaced on every Join. A previous connection can still enqueue its close event after Leave drains the old queue.
+    private ConcurrentQueue<MpEvent> clientInbox = new ConcurrentQueue<MpEvent>();
     private TcpClient connectResult;
     private string connectError;
     private volatile bool connectDone;
@@ -178,7 +183,8 @@ public class MultiplayerSession : MonoBehaviour
         {
             // Back at the main menu from a game (quit from pause, or after the death screen): leave the session.
             if (phase == MpPhase.Game) Leave();
-            new GameObject("Multiplayer Menu").AddComponent<MpMainMenu>();
+            if (FindAnyObjectByType<MpMainMenu>() == null)
+                new GameObject("Multiplayer Menu").AddComponent<MpMainMenu>();
             return;
         }
 
@@ -208,6 +214,7 @@ public class MultiplayerSession : MonoBehaviour
         s.isHost = true;
         s.port = tcpPort;
         s.password = pass ?? "";
+        s.sessionId = Guid.NewGuid().ToString("N");
         s.localId = 0;
         s.players.Clear();
         s.players.Add(new MpPlayer { Id = 0, Name = CleanName(userName), Slot = 0, IsHost = true });
@@ -226,6 +233,7 @@ public class MultiplayerSession : MonoBehaviour
         var s = Instance;
         if (s == null) return;
         s.Leave();
+        s.clientInbox = new ConcurrentQueue<MpEvent>();
         Application.runInBackground = true;
         s.isHost = false;
         s.port = tcpPort;
@@ -261,6 +269,7 @@ public class MultiplayerSession : MonoBehaviour
         var s = Instance;
         if (s == null) return;
         s.Leave();
+        s.clientInbox = new ConcurrentQueue<MpEvent>();
         Application.runInBackground = true;
         s.isHost = false;
         s.viaSteam = true;
@@ -307,6 +316,7 @@ public class MultiplayerSession : MonoBehaviour
         localId = -1;
         players.Clear();
         password = "";
+        sessionId = "";
         status = "";
         viaSteam = false;
         teamSpent = 0;
@@ -390,7 +400,8 @@ public class MultiplayerSession : MonoBehaviour
     }
 
     /// <summary>
-    /// One line per player, slot order: "Player 1 : Name  1,200".
+    /// One line per player still in the session, slot order, including players who have died:
+    /// "Player 1 : Name  1,200". Dying or being revived does not drop the line.
     /// Read this before ReturnToLobby, which clears the scores.
     /// </summary>
     public static string[] ContributionLines()
@@ -477,7 +488,7 @@ public class MultiplayerSession : MonoBehaviour
     {
         var s = Instance;
         if (!InGame) return;
-        if (s.isHost) s.RouteRevive(LocalId, targetId);
+        if (s.isHost) s.HostRevive(LocalId, targetId);
         else s.hostConn?.Send(new MpWriter(MpMsg.Revive).Int(LocalId).Int(targetId).ToArray());
     }
 
@@ -505,6 +516,21 @@ public class MultiplayerSession : MonoBehaviour
         else if (to != s.localId && s.clients.TryGetValue(to, out MpLink c)) c.Send(msg);
     }
 
+    private void HostRevive(int reviverId, int targetId)
+    {
+        MpPlayer target = Find(targetId);
+        bool accept = target != null && targetId != reviverId && target.Downed && !target.Dead;
+        if (accept) RouteRevive(reviverId, targetId);
+        ReplyRevive(reviverId, targetId, accept);
+    }
+
+    private void ReplyRevive(int reviverId, int targetId, bool accept)
+    {
+        if (reviverId == localId) { ReviveAnswered?.Invoke(targetId, accept); return; }
+        if (clients.TryGetValue(reviverId, out MpLink c))
+            c.Send(new MpWriter(MpMsg.ReviveReply).Bool(accept).Int(targetId).ToArray());
+    }
+
     private void RouteRevive(int reviverId, int targetId)
     {
         if (targetId == localId) { ReviveReceived?.Invoke(reviverId); return; }
@@ -527,7 +553,7 @@ public class MultiplayerSession : MonoBehaviour
             {
                 nextBeacon = Time.unscaledTime + 1f;
                 MpPlayer me = Local;
-                beacon.Broadcast(port, me != null ? me.Name : "Host", players.Count, HostHasPassword, phase == MpPhase.Lobby);
+                beacon.Broadcast(port, me != null ? me.Name : "Host", players.Count, HostHasPassword, phase == MpPhase.Lobby, sessionId);
             }
         }
         else
@@ -642,7 +668,7 @@ public class MultiplayerSession : MonoBehaviour
                 }
                 case MpMsg.Revive:
                     r.Int();
-                    RouteRevive(from.Id, r.Int());
+                    HostRevive(from.Id, r.Int());
                     break;
                 case MpMsg.StationRevive:
                     HostStationRevive(from.Id, r.Int());
@@ -654,6 +680,15 @@ public class MultiplayerSession : MonoBehaviour
                     if (to == -1) { BroadcastExcept(e.ConnId, e.Data); RaiseCombat(from.Id, r); }
                     else if (to == localId) RaiseCombat(from.Id, r);
                     else if (clients.TryGetValue(to, out MpLink tc)) tc.Send(e.Data);
+                    break;
+                }
+                case MpMsg.Score:
+                {
+                    int id = r.Int();
+                    int score = r.Int();
+                    ApplyScore(id, score);
+                    MpPlayer scored = Find(id);
+                    BroadcastExcept(e.ConnId, new MpWriter(MpMsg.Score).Int(id).Int(scored != null ? scored.Score : score).ToArray());
                     break;
                 }
             }
@@ -739,22 +774,20 @@ public class MultiplayerSession : MonoBehaviour
         foreach (var kv in clients) if (kv.Key != id) kv.Value.Send(msg);
     }
 
-    // Everyone is down or dead (and someone is still waiting): normal game over for all.
+    // Nobody left standing (down, dead, or spectating): death screen for the whole team.
+    // A dungeon wipe used to do nothing once the last player had already left the bleed state.
     private void CheckAllDown()
     {
-        if (Time.unscaledTime < allDownCooldown) return;
-        bool anyDowned = false;
+        if (Time.unscaledTime < allDownCooldown || players.Count == 0) return;
         foreach (MpPlayer p in players)
         {
-            bool spectating = p.Id == localId && MpSpectate.IsSpectating;
+            bool spectating = p.Id == localId && (MpSpectate.IsSpectating || MpSpectate.WaitingForDeathScreen);
             bool down = (p.Id == localId ? MpDowned.IsDown : p.Downed) && !spectating;
             bool dead = p.Id == localId
                 ? SceneManager.GetActiveScene().name == MpConfig.DeathScene || spectating
                 : p.Dead;
             if (!down && !dead) return; // someone can still revive
-            if (down) anyDowned = true;
         }
-        if (!anyDowned) return;
         allDownCooldown = Time.unscaledTime + 3f;
         Broadcast(new MpWriter(MpMsg.AllDown).ToArray());
         AllDownReceived?.Invoke();
@@ -816,6 +849,13 @@ public class MultiplayerSession : MonoBehaviour
                     if (target == localId) ReviveReceived?.Invoke(reviver);
                     break;
                 }
+                case MpMsg.ReviveReply:
+                {
+                    bool accept = r.Bool();
+                    int target = r.Int();
+                    ReviveAnswered?.Invoke(target, accept);
+                    break;
+                }
                 case MpMsg.StationRevive:
                 {
                     int reviver = r.Int();
@@ -837,6 +877,9 @@ public class MultiplayerSession : MonoBehaviour
                 }
                 case MpMsg.Ended:
                     EndFromHost(r.Str());
+                    break;
+                case MpMsg.Score:
+                    ApplyScore(r.Int(), r.Int());
                     break;
             }
         }
@@ -880,7 +923,7 @@ public class MultiplayerSession : MonoBehaviour
 
         string scene = SceneManager.GetActiveScene().name;
         me.Scene = scene;
-        me.Dead = scene == MpConfig.DeathScene || MpSpectate.IsSpectating;
+        me.Dead = scene == MpConfig.DeathScene || MpSpectate.IsSpectating || MpSpectate.WaitingForDeathScreen;
         me.Downed = MpDowned.IsDown && !me.Dead;
         me.BleedOutLeft = MpDowned.BleedOutLeft;
         me.Health = Mathf.Max(0, PlayerStats.currentPlayerHealth);
@@ -927,7 +970,10 @@ public class MultiplayerSession : MonoBehaviour
         p.Downed = r.Bool();
         p.Dead = r.Bool();
         p.BleedOutLeft = r.Float();
-        p.Score = r.Int();
+        // A packet already in flight can carry the score from before a kill was awarded. Never
+        // let that replace a higher total, or a death and revive moves one player's points onto another.
+        int reportedScore = r.Int();
+        if (reportedScore > p.Score) p.Score = reportedScore;
         p.OwnsCombat = r.Bool();
         p.Paused = r.Bool();
         int epoch = r.Int();
@@ -948,18 +994,43 @@ public class MultiplayerSession : MonoBehaviour
         if (p.Dead && !wasDead) PlayerEvent?.Invoke(p, "dead");
     }
 
-    // Team score: every kill anyone makes adds up. Each player sends their own share; everyone shows the sum.
+    // Team score: every kill anyone makes adds up. Each player keeps their own share.
+    // A falling total (the revive station, or another player's packet) must not take points
+    // off this player. Only a kill recorded on this machine, outside the shared-enemy credit, is added.
     private void UpdateTeamScore()
     {
         MpPlayer me = Local;
         if (me == null) return;
-        int shown = EnemyStats.currentScore;
-        if (shown != lastShownScore) me.Score = Mathf.Max(0, me.Score + (shown - lastShownScore));
+        int gain = EnemyStats.currentScore - lastShownScore;
+        if (gain > 0) me.Score += gain;
         int total = departedScore - teamSpent;
         foreach (MpPlayer p in players) total += p.Score;
         if (total < 0) total = 0;
         EnemyStats.currentScore = total;
         lastShownScore = total;
+    }
+
+    /// <summary>
+    /// The enemy runner awards a kill to the player who landed the hit, then tells everyone the new total.
+    /// The points stay on that player after they die or get revived. They are not given to whoever
+    /// took over the enemies.
+    /// </summary>
+    public static void PublishScore(int playerId, int score)
+    {
+        var s = Instance;
+        if (s == null || !InGame || playerId < 0) return;
+        s.ApplyScore(playerId, score);
+        MpPlayer p = Find(playerId);
+        int sent = p != null ? p.Score : score;
+        byte[] msg = new MpWriter(MpMsg.Score).Int(playerId).Int(sent).ToArray();
+        if (s.isHost) s.Broadcast(msg);
+        else s.hostConn?.Send(msg);
+    }
+
+    private void ApplyScore(int playerId, int score)
+    {
+        MpPlayer p = Find(playerId);
+        if (p != null && score > p.Score) p.Score = score;
     }
 
     /// <summary>Team score after revive-station payments. Same sum UpdateTeamScore shows.</summary>
@@ -1040,7 +1111,7 @@ public class MultiplayerSession : MonoBehaviour
 public static class MpConfig
 {
     public const int MaxPlayers = 4;
-    public const int ProtocolVersion = 4; // 4: State carries team score spent at the revive station
+    public const int ProtocolVersion = 5; // 5: a kill's points are sent to the player who landed the hit
 
     public static int Port = 7777;
     public static int DiscoveryPort = 47777;

@@ -45,6 +45,7 @@ public class MpDowned : MonoBehaviour
 
     private Transform overlay;
     private TextMeshProUGUI overlayText;
+    private int overlaySeconds = int.MinValue;
 
     /// <summary>
     /// Called by PlayerStats.PlayerDeath (multiplayer hook). Returns true if the player went DOWN instead of dying
@@ -114,9 +115,13 @@ public class MpDowned : MonoBehaviour
             if (bleedLeft <= 0f) { Finish(); return; }
         }
 
-        if (overlayText != null)
-            overlayText.text = "<size=140%>YOU ARE DOWN</size>\nA teammate can revive you: they hold <color=#FFD180>" + MpConfig.ReviveKey + "</color> next to you" +
-                               (MpConfig.BleedOutSeconds > 0f ? "\n<color=#FF6050>Bleeding out in " + Mathf.CeilToInt(bleedLeft) + "s</color>" : "");
+        int seconds = MpConfig.BleedOutSeconds > 0f ? Mathf.CeilToInt(bleedLeft) : -1;
+        if (overlayText != null && seconds != overlaySeconds)
+        {
+            overlaySeconds = seconds;
+            overlayText.text = "<size=140%>YOU ARE DOWN</size>" +
+                               (seconds >= 0 ? "\n<color=#FF6050>Bleeding out in " + seconds + "s</color>" : "");
+        }
     }
 
     // Kinematic while down, so a robot walking into the body can't shove it. Still settles onto the ground.

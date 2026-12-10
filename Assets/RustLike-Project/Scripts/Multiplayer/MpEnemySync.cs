@@ -17,7 +17,7 @@ using UnityEngine.SceneManagement;
 /// Damage: a shot at a copy flashes it locally and is sent to the runner, who applies it (and the
 /// enemy turns on the shooter). Enemies pick the nearest player in the scene (or whoever shot them),
 /// using the normal chase/attack code; a hit on a player on another PC is sent to that PC.
-/// Score: only the runner's copy scores the kill (team total, no double counting).
+/// Score: the player who last hit a shared enemy gets the kill (team total, no double counting).
 /// </summary>
 [DefaultExecutionOrder(-40)]
 public class MpEnemySync : MonoBehaviour
@@ -39,12 +39,13 @@ public class MpEnemySync : MonoBehaviour
         public bool WaveEnemy;
         public bool DieSent;
         // runner: what was last sent
-        public Vector3 SentPos; public Quaternion SentRot; public int SentHp = -1; public int SentFlags = -1;
+        public Vector3 SentPos; public Quaternion SentRot; public int SentHp = -1; public int SentFlags = -1; public int SentHitFrom = -2;
         // puppet: where the runner says it is
         public Vector3 Pos, Vel; public Quaternion Rot = Quaternion.identity; public float At;
         public int Hp, Max, Flags; public int PendingSyncFrames;
         public int GunPhase;
         public float SwingEndAt;
+        public int LastHitFrom = -1; // player id of the last SubHit; -1 = nobody has hit it yet
     }
 
     private string scene;
@@ -57,6 +58,7 @@ public class MpEnemySync : MonoBehaviour
     private readonly Dictionary<EnemyStats, NetEnemy> byStats = new Dictionary<EnemyStats, NetEnemy>();
     private readonly Dictionary<EnemyStats, KeyValuePair<int, float>> aggro = new Dictionary<EnemyStats, KeyValuePair<int, float>>();
     private readonly List<EnemyStats> scratch = new List<EnemyStats>();
+    private readonly List<NetEnemy> sendList = new List<NetEnemy>();
     private Transform localPlayer;
     private PlayerStats localStats;
 
@@ -133,11 +135,11 @@ public class MpEnemySync : MonoBehaviour
         }
 
         // Dungeon: number the generated enemies in spawn order right away (before any can die), frozen until decided.
-        if (prespawned && !decided)
-            foreach (EnemyStats e in EnemyStats.ActiveEnemies)
-                if (e != null && !e.IsDead && !byStats.ContainsKey(e)) { Register(e); e.NetPuppet = true; }
+        // Also runs at the start of OnCombat, so a snapshot cannot arrive before they are registered.
+        RegisterPrespawned();
 
         // A fully dead spectator must not run the shared enemies (that would spawn a second set).
+        // In the dungeon that tick also kept the run going after the whole team was dead.
         if (MpSpectate.IsSpectating && (authority || !decided))
         {
             foreach (EnemyStats e in new List<EnemyStats>(EnemyStats.ActiveEnemies))
@@ -260,14 +262,27 @@ public class MpEnemySync : MonoBehaviour
         nextKey = 0f;
     }
 
+    private void RegisterPrespawned()
+    {
+        if (!prespawned || decided) return;
+        foreach (EnemyStats e in EnemyStats.ActiveEnemies)
+            if (e != null && !e.IsDead && !byStats.ContainsKey(e)) { Register(e); e.NetPuppet = true; }
+    }
+
     private void BecomeRemote()
     {
         decided = true;
         authority = false;
         if (wave != null) wave.NetRemote = true;
-        // Our own (hand-placed) enemies: the runner's copies replace them.
-        foreach (EnemyStats e in new List<EnemyStats>(EnemyStats.ActiveEnemies))
-            if (e != null && !byStats.ContainsKey(e)) Destroy(e.gameObject);
+        // Dungeon enemies are already the same on every PC (shared seed). Deleting the ones a snapshot
+        // beat to registration made them vanish, and SpawnPuppet cannot rebuild them (no wave prefab).
+        int destroyed = 0;
+        if (!prespawned)
+        {
+            foreach (EnemyStats e in new List<EnemyStats>(EnemyStats.ActiveEnemies))
+                if (e != null && !byStats.ContainsKey(e)) { Destroy(e.gameObject); destroyed++; }
+        }
+        Debug.Log("[Multiplayer] BecomeRemote destroyed " + destroyed + " enemies" + (prespawned ? " (prespawned dungeon set kept)." : "."));
     }
 
     // Session over (host left): keep playing solo with the enemies where they are.
@@ -294,8 +309,9 @@ public class MpEnemySync : MonoBehaviour
     private NetEnemy Register(EnemyStats e)
     {
         if (byStats.TryGetValue(e, out NetEnemy n)) { n.WaveEnemy |= wave != null && wave.NetIsWaveEnemy(e); return n; }
-        // Dungeon ids are the same on every PC (spawn order); otherwise prefixed with the runner's id so they never clash.
-        int prefix = prespawned ? 0 : MultiplayerSession.LocalId * 1000000;
+        // Dungeon ids are the same on every PC (spawn order). Otherwise prefix with (runner id + 1) so the
+        // host (id 0) does not collide with the 1..n ids used by prespawned enemies and dungeon powerups.
+        int prefix = prespawned ? 0 : (MultiplayerSession.LocalId + 1) * 1000000;
         n = new NetEnemy
         {
             Id = prefix + nextLocalId++,
@@ -338,7 +354,10 @@ public class MpEnemySync : MonoBehaviour
             if (!n.DieSent)
             {
                 n.DieSent = true;
-                MultiplayerSession.SendCombat(-1, MultiplayerSession.CombatWriter(-1).Int(SubDie).Str(scene).Int(n.Id));
+                int killer = n.LastHitFrom >= 0 ? n.LastHitFrom : MultiplayerSession.LocalId;
+                int points = n.Stats != null ? n.Stats.KillScore : 0;
+                MultiplayerSession.SendCombat(-1, MultiplayerSession.CombatWriter(-1).Int(SubDie).Str(scene).Int(n.Id).Int(killer).Int(points));
+                CreditKill(killer, points);
             }
             if (n.Stats == null) (gone ?? (gone = new List<int>())).Add(n.Id);
         }
@@ -362,30 +381,30 @@ public class MpEnemySync : MonoBehaviour
         bool key = Time.unscaledTime >= nextKey;
         if (key) nextKey = Time.unscaledTime + KeyframeEvery;
 
-        var send = new List<NetEnemy>();
+        sendList.Clear();
         foreach (NetEnemy n in byId.Values)
         {
             EnemyStats e = n.Stats;
             if (e == null || e.IsDead) continue;
             int flags = Flags(e);
             Transform t = e.transform;
-            bool changed = key || n.SentHp != e.CurrentHealth || n.SentFlags != flags
+            bool changed = key || n.SentHp != e.CurrentHealth || n.SentFlags != flags || n.SentHitFrom != n.LastHitFrom
                 || (t.position - n.SentPos).sqrMagnitude > 0.0009f || Quaternion.Angle(t.rotation, n.SentRot) > 2f;
             if (!changed) continue;
-            n.SentPos = t.position; n.SentRot = t.rotation; n.SentHp = e.CurrentHealth; n.SentFlags = flags;
-            send.Add(n);
+            n.SentPos = t.position; n.SentRot = t.rotation; n.SentHp = e.CurrentHealth; n.SentFlags = flags; n.SentHitFrom = n.LastHitFrom;
+            sendList.Add(n);
         }
 
         MpWriter w = MultiplayerSession.CombatWriter(-1).Int(SubSnap).Str(scene);
         if (wave != null) w.Int(wave.CurrentWave).Int(wave.EnemiesRemaining).Bool(wave.IsBetweenWaves).Float(wave.TimeUntilNextWave);
         else w.Int(0).Int(0).Bool(false).Float(0f);
-        w.Bool(key).Int(send.Count);
-        foreach (NetEnemy n in send)
+        w.Bool(key).Int(sendList.Count);
+        foreach (NetEnemy n in sendList)
         {
             Rigidbody rb = n.Stats.GetComponent<Rigidbody>();
             w.Int(n.Id).Bool(n.Gun).Bool(n.WaveEnemy).Vec(n.SentPos).Rot(n.SentRot)
              .Vec(rb != null && !rb.isKinematic ? rb.linearVelocity : Vector3.zero)
-             .Int(n.SentHp).Int(n.Stats.MaxHealth).Int(n.SentFlags);
+             .Int(n.SentHp).Int(n.Stats.MaxHealth).Int(n.SentFlags).Int(n.LastHitFrom);
         }
         MultiplayerSession.SendCombat(-1, w);
     }
@@ -452,6 +471,7 @@ public class MpEnemySync : MonoBehaviour
 
     private void OnCombat(int from, MpReader r)
     {
+        RegisterPrespawned();
         int sub = r.Int();
         if (sub == SubHurt) { int dmg = r.Int(); string sc = r.Str(); if (sc == scene) HurtLocal(dmg); return; }
         if (r.Str() != scene) return;
@@ -467,6 +487,7 @@ public class MpEnemySync : MonoBehaviour
             {
                 int id = r.Int(), amount = r.Int();
                 if (!authority || !byId.TryGetValue(id, out NetEnemy n) || n.Stats == null || n.Stats.IsDead) return;
+                n.LastHitFrom = from;
                 n.Stats.TakeDamage(amount);
                 aggro[n.Stats] = new KeyValuePair<int, float>(from, Time.time + 8f); // turns on the shooter
                 Transform t = TargetOf(from);
@@ -476,6 +497,8 @@ public class MpEnemySync : MonoBehaviour
             case SubDie:
             {
                 int id = r.Int();
+                r.Int(); // killer: the runner already awarded the points
+                r.Int(); // points
                 if (authority || !byId.TryGetValue(id, out NetEnemy n)) return;
                 byId.Remove(id);
                 if (n.Stats != null) { byStats.Remove(n.Stats); n.Stats.NetKill(); }
@@ -516,7 +539,7 @@ public class MpEnemySync : MonoBehaviour
             Vector3 pos = r.Vec();
             Quaternion rot = r.Rot();
             Vector3 vel = r.Vec();
-            int hp = r.Int(), max = r.Int(), flags = r.Int();
+            int hp = r.Int(), max = r.Int(), flags = r.Int(), hitFrom = r.Int();
             seen?.Add(id);
 
             if (!byId.TryGetValue(id, out NetEnemy n))
@@ -527,7 +550,7 @@ public class MpEnemySync : MonoBehaviour
             }
             if (n.Stats == null || n.Stats.IsDead) continue;
             n.Pos = pos; n.Rot = rot; n.Vel = vel; n.At = Time.time;
-            n.Hp = hp; n.Max = max; n.Flags = flags; n.WaveEnemy = waveEnemy;
+            n.Hp = hp; n.Max = max; n.Flags = flags; n.WaveEnemy = waveEnemy; n.LastHitFrom = hitFrom;
             n.Stats.NetSync(hp, max, (flags & 1) != 0 ? EnemyStats.MoveState.Chase : EnemyStats.MoveState.Wander);
             if (gun) ApplyGunPhase(n, (flags >> 1) & 3);
         }
@@ -544,6 +567,17 @@ public class MpEnemySync : MonoBehaviour
                 if (n.Stats != null) { byStats.Remove(n.Stats); if (!n.Stats.IsDead) Destroy(n.Stats.gameObject); }
             }
         }
+    }
+
+    // Only the runner awards the kill, and it goes to whoever landed the hit even if that player
+    // has since died. Everyone else is told the new total, so it is not added again and it does
+    // not move onto the player who took the enemies over.
+    private static void CreditKill(int killerId, int points)
+    {
+        if (points <= 0 || killerId < 0) return;
+        MpPlayer p = MultiplayerSession.Find(killerId);
+        if (p == null) return;
+        MultiplayerSession.PublishScore(killerId, p.Score + points);
     }
 
     // ------------------------------------------------------------------ hooks used by EnemyStats / WaveManager

@@ -70,6 +70,7 @@ public class FirstPersonHand : MonoBehaviour
     private float actionEndTime;
     private string currentLocomotion; // the idle/run state we are in (or blending to)
     private bool wantRun;
+    private bool snapOnEnable;
 
     private bool insertOffsetActive;
     private Vector3 activeInsertOffset; // insertPositionOffset adjusted for the stack count
@@ -107,8 +108,21 @@ public class FirstPersonHand : MonoBehaviour
             Debug.LogWarning($"{name}: FirstPersonHand has no Animator Controller. Assign HandAnimator.", this);
     }
 
+    private void OnEnable()
+    {
+        // Waking the hand (spectate, then a wipe or a revive) restarts the controller's default
+        // state, which is Gun_Idle for both hands. Snap on the next Update, once the animator is live.
+        snapOnEnable = true;
+    }
+
     private void Update()
     {
+        if (snapOnEnable)
+        {
+            snapOnEnable = false;
+            SnapIdle();
+        }
+
         if (currentAction != null && Time.time >= actionEndTime)
             FinishAction();
 
@@ -135,6 +149,22 @@ public class FirstPersonHand : MonoBehaviour
 
     /// <summary>Choose run or idle. Applied whenever no action is playing.</summary>
     public void SetRunning(bool running) => wantRun = running;
+
+    /// <summary>
+    /// Drop any action and play this hand's idle immediately. The right hand is the open gun pose
+    /// (Gun_Idle); the left hand is the closed fist (Def_Idle). Turning the hand back on after spectate
+    /// restarts the controller's default state, which is Gun_Idle for both hands, so revive has to snap.
+    /// </summary>
+    public void SnapIdle()
+    {
+        currentAction = null;
+        actionEndTime = 0f;
+        wantRun = false;
+        insertOffsetActive = false;
+        currentLocomotion = IdleState;
+        if (animator != null && animator.isActiveAndEnabled && animator.runtimeAnimatorController != null)
+            animator.Play(IdleState, 0, 0f);
+    }
 
     /// <summary>Right hand: play the finger-gun shot (restarts it on every shot in full auto).</summary>
     public void PlayShoot()

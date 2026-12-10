@@ -32,6 +32,7 @@ public class MpMainMenu : MonoBehaviour
     private TextMeshProUGUI joinStatus;
     private readonly List<Button> foundButtons = new List<Button>();
     private readonly List<MpFoundGame> found = new List<MpFoundGame>();
+    private readonly int[] shownFound = { -1, -1, -1 }; // found index behind each network button (skips Steam duplicates)
     private MpLanDiscovery discovery;
     private float nextFoundRefresh;
     // join: Steam
@@ -352,8 +353,10 @@ public class MpMainMenu : MonoBehaviour
 
     private void PickFound(int index)
     {
-        if (index >= found.Count) return;
-        MpFoundGame g = found[index];
+        if (index < 0 || index >= shownFound.Length) return;
+        int foundIndex = shownFound[index];
+        if (foundIndex < 0 || foundIndex >= found.Count) return;
+        MpFoundGame g = found[foundIndex];
         joinAddress.text = g.Port == MpConfig.Port ? g.Address : g.Address + ":" + g.Port;
         if (!g.HasPassword) DoJoin();
         else { joinStatus.color = HoloPanel.Bright; joinStatus.text = "This game has a password: type it below, then press Join."; joinPass.ActivateInputField(); }
@@ -451,17 +454,25 @@ public class MpMainMenu : MonoBehaviour
             nextFoundRefresh = Time.unscaledTime + 0.5f;
             discovery.Poll(found);
             int row = Mathf.Min(steamGames.Count, steamButtons.Count); // network games go under the Steam ones
-            for (int i = 0; i < foundButtons.Count; i++)
+            int shown = 0;
+            for (int i = 0; i < found.Count && shown < foundButtons.Count; i++)
             {
-                bool show = i < found.Count;
-                if (foundButtons[i].gameObject.activeSelf != show) foundButtons[i].gameObject.SetActive(show);
-                if (!show) continue;
-                ((RectTransform)foundButtons[i].transform).anchoredPosition = new Vector2(0f, 214f - (row + i) * 52f);
                 MpFoundGame g = found[i];
+                if (ListedOnSteam(g)) continue; // same session already has a Steam row
+                shownFound[shown] = i;
+                Button b = foundButtons[shown];
+                if (!b.gameObject.activeSelf) b.gameObject.SetActive(true);
+                ((RectTransform)b.transform).anchoredPosition = new Vector2(0f, 214f - (row + shown) * 52f);
                 string host = string.IsNullOrEmpty(g.HostName) ? "Host" : g.HostName;
-                MpUi.SetLabel(foundButtons[i], host + "'s game   " + g.Players + "/" + MpConfig.MaxPlayers +
+                MpUi.SetLabel(b, host + "'s game   " + g.Players + "/" + MpConfig.MaxPlayers +
                     (g.HasPassword ? "   [password]" : "") + (g.InLobby ? "" : "   (in mission)"));
-                foundButtons[i].interactable = g.InLobby && g.Players < MpConfig.MaxPlayers;
+                b.interactable = g.InLobby && g.Players < MpConfig.MaxPlayers;
+                shown++;
+            }
+            for (int i = shown; i < foundButtons.Count; i++)
+            {
+                shownFound[i] = -1;
+                if (foundButtons[i].gameObject.activeSelf) foundButtons[i].gameObject.SetActive(false);
             }
         }
 
@@ -497,6 +508,14 @@ public class MpMainMenu : MonoBehaviour
 
         if (Input.GetKeyDown(KeyCode.Escape) && (view == View.Host || (view == View.Join && MultiplayerSession.Phase != MpPhase.Connecting)))
             Show(View.None);
+    }
+
+    private bool ListedOnSteam(MpFoundGame g)
+    {
+        if (g == null || string.IsNullOrEmpty(g.SessionId)) return false;
+        for (int i = 0; i < steamGames.Count; i++)
+            if (steamGames[i] != null && steamGames[i].SessionId == g.SessionId) return true;
+        return false;
     }
 
     private void RefreshSteamList()

@@ -91,6 +91,13 @@ public class FirstPersonHands : MonoBehaviour
         return true;
     }
 
+    /// <summary>Right hand open (gun idle), left hand closed (fist idle). Used after a station revive.</summary>
+    public void SnapIdle()
+    {
+        if (rightHand != null) rightHand.SnapIdle();
+        if (leftHand != null) leftHand.SnapIdle();
+    }
+
     /// <summary>Clear the USBs stacked on the left arm.</summary>
     public void ResetStack()
     {

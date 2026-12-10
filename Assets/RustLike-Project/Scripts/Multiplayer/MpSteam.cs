@@ -17,6 +17,7 @@ public sealed class MpSteamGame
     public bool InLobby = true;
     public bool SameVersion = true;
     public bool IsInvite;
+    public string SessionId = "";
     public string Label => (string.IsNullOrEmpty(HostName) ? FriendName : HostName) + "'s game";
 }
 
@@ -201,6 +202,7 @@ public class MpSteam : MonoBehaviour
         lastPlayers = lastState = "";
         SteamMatchmaking.SetLobbyData(hostLobby, LobbyTag, "1");
         SteamMatchmaking.SetLobbyData(hostLobby, "ver", MpConfig.ProtocolVersion.ToString());
+        SteamMatchmaking.SetLobbyData(hostLobby, "sid", MultiplayerSession.SessionId);
         MpPlayer me = MultiplayerSession.Local;
         SteamMatchmaking.SetLobbyData(hostLobby, "host", me != null ? me.Name : persona);
         UpdateHostLobby();
@@ -383,6 +385,7 @@ public class MpSteam : MonoBehaviour
                 Players = players,
                 InLobby = state != "mission",
                 SameVersion = SteamMatchmaking.GetLobbyData(lobby, "ver") == MpConfig.ProtocolVersion.ToString(),
+                SessionId = SteamMatchmaking.GetLobbyData(lobby, "sid"),
             });
         }
     }

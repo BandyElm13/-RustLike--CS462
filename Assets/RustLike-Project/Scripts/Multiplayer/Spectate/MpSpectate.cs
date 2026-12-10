@@ -23,6 +23,9 @@ public class MpSpectate : MonoBehaviour
     public static bool PendingStationRevive { get; private set; }
     // FullyDead covers scene loads that are not our own follow (a teammate leaves the planet and lands again).
     public static bool IsSpectating => !PendingStationRevive && (FullyDead || WillResume || (current != null && current.spectating));
+    /// <summary>The team wipe already happened. Stay dead until the death screen is actually loading.</summary>
+    public static bool WaitingForDeathScreen => dieAfterLoad || goingToDeath;
+    private static bool goingToDeath;
     /// <summary>The next scene load should come back into spectate (following a teammate across scenes).</summary>
     public static bool WillResume { get; private set; }
     public static MpPlayer Watched => current != null ? current.watched : null;
@@ -61,6 +64,7 @@ public class MpSpectate : MonoBehaviour
         WillResume = false;
         resumeTargetId = -1;
         dieAfterLoad = false;
+        goingToDeath = false;
     }
 
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
@@ -79,6 +83,7 @@ public class MpSpectate : MonoBehaviour
             PendingStationRevive = false;
             WillResume = false;
             dieAfterLoad = false;
+            goingToDeath = false;
             resumeTargetId = -1;
         }
     }
@@ -147,13 +152,20 @@ public class MpSpectate : MonoBehaviour
         if (stats == null) return false;
         if (dieAfterLoad)
         {
-            dieAfterLoad = false;
-            FullyDead = false;
-            WillResume = false;
-            resumeTargetId = -1;
+            // The dungeon (or whoever we followed) is still finishing its load. Starting the death
+            // screen now is ignored, and clearing FullyDead here spawned a living player in the dungeon.
             stats.isDead = true;
             PlayerStats.currentPlayerHealth = 0;
-            stats.ShowDeathScreen();
+            Behaviour waitMove = stats.GetComponent<FirstPersonController>();
+            if (waitMove != null) waitMove.enabled = false;
+            Behaviour waitGun = stats.GetComponent<PlayerShooting>();
+            if (waitGun != null) waitGun.enabled = false;
+            foreach (FirstPersonHand hand in stats.GetComponentsInChildren<FirstPersonHand>(true))
+                if (hand != null) hand.gameObject.SetActive(false);
+            MpSpectate spec = stats.GetComponent<MpSpectate>();
+            if (spec == null) spec = stats.gameObject.AddComponent<MpSpectate>();
+            spec.stats = stats;
+            if (!LoadingScreen.IsLoading) spec.EndToDeath();
             return true;
         }
         // Stay dead across every scene load, not only the ones spectate itself started.
@@ -201,6 +213,9 @@ public class MpSpectate : MonoBehaviour
         if (orbit == null) orbit = gameObject.AddComponent<MpSpectateCamera>();
         orbit.Attach(cam, sens, transform);
         orbit.enabled = true;
+        // The viewmodel camera is a layer-3 overlay bolted to this camera. Left on, it draws a
+        // streak over whoever you are watching. A normal first-person view turns it back on.
+        SetViewmodelCamera(cam, false);
 
         hud = GetComponent<MpSpectateHud>();
         if (hud == null) hud = gameObject.AddComponent<MpSpectateHud>();
@@ -237,6 +252,13 @@ public class MpSpectate : MonoBehaviour
 
     private void Update()
     {
+        // Everyone died while a scene load was still up (the dungeon wipe). Start the death screen
+        // once that load finishes, and stay dead until it does.
+        if (dieAfterLoad && !LoadingScreen.IsLoading)
+        {
+            EndToDeath();
+            return;
+        }
         if (!spectating || ending) return;
 
         if (!MultiplayerSession.InGame) { EndToDeath(); return; }
@@ -380,6 +402,7 @@ public class MpSpectate : MonoBehaviour
         spectating = false;
         FullyDead = false;
         dieAfterLoad = false;
+        goingToDeath = true;
         WillResume = false;
         resumeTargetId = -1;
         Unhook();
@@ -395,6 +418,16 @@ public class MpSpectate : MonoBehaviour
         if (dot == null) return;
         dot.gameObject.SetActive(false);
         crosshairHidden = true;
+    }
+
+    // Hands live on layer 3 and are drawn only by this overlay. Spectate moves the main camera,
+    // so the overlay moves with it and would paint those meshes onto the teammate you watch.
+    private static void SetViewmodelCamera(Camera main, bool on)
+    {
+        if (main == null) return;
+        foreach (Camera c in main.GetComponentsInChildren<Camera>(true))
+            if (c != null && c != main && c.gameObject.name == "Viewmodel Camera")
+                c.enabled = on;
     }
 
     private void RememberCameraRest(Camera cam)
@@ -437,8 +470,12 @@ public class MpSpectate : MonoBehaviour
 
         if (controller == null) controller = GetComponent<FirstPersonController>();
         if (controller != null) { controller.ReleaseHold(); controller.enabled = true; }
+        // The hub is a safe area. HubNoCombat already turned the gun off; turning it back on here
+        // is why a station revive could shoot. A normal hub player cannot.
+        bool inHub = SceneManager.GetActiveScene().name == MpConfig.StartScene
+            || FindAnyObjectByType<HubNoCombat>() != null;
         Behaviour gun = GetComponent<PlayerShooting>();
-        if (gun != null) gun.enabled = true;
+        if (gun != null) gun.enabled = !inHub;
 
         FirstPersonHands hands = GetComponent<FirstPersonHands>();
         if (hands != null)
@@ -446,6 +483,9 @@ public class MpSpectate : MonoBehaviour
             hands.enabled = true;
             foreach (FirstPersonHand hand in GetComponentsInChildren<FirstPersonHand>(true))
                 if (hand != null) hand.gameObject.SetActive(true);
+            // Both hands share a controller whose default state is the open gun pose. Waking them
+            // after spectate put the closed left hand into that pose too.
+            hands.SnapIdle();
         }
 
         CrosshairHUD cross = FindAnyObjectByType<CrosshairHUD>();
@@ -464,13 +504,15 @@ public class MpSpectate : MonoBehaviour
                 cam.transform.localRotation = camRestRot;
             }
             cam.enabled = true;
+            SetViewmodelCamera(cam, true);
             AudioListener listener = cam.GetComponent<AudioListener>();
             if (listener != null) listener.enabled = true;
-            // Spectate turns the view-model renderers off. Bring the gun and hands back.
-            Renderer[] view = cam.GetComponentsInChildren<Renderer>(true);
-            for (int i = 0; i < view.Length; i++)
-                if (view[i] != null) view[i].enabled = true;
+            // Spectate hid the view models. Put each renderer back to the state it had, so the
+            // hidden USB meshes on the arms stay hidden.
+            MpSpectateCamera.RestoreViewModels();
         }
+
+        GetComponent<FirstPersonHands>()?.ResetStack();
 
         Transform spawn = FindReviveSpawn();
         if (spawn != null)

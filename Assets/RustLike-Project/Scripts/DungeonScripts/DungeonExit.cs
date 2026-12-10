@@ -53,6 +53,14 @@ public class DungeonExit : MonoBehaviour
             player = found.transform;
         }
 
+        // A dead or spectating player is on the way to the death screen. Don't offer them the exit.
+        PlayerStats body = player.GetComponent<PlayerStats>();
+        if (MpSpectate.IsSpectating || MpSpectate.WaitingForDeathScreen || MpDowned.IsDown || (body != null && body.isDead))
+        {
+            ShipCinematics.HidePrompt(this);
+            return;
+        }
+
         // The prompt shows everywhere in the dungeon, not only in the boss room.
         int alive = AliveEnemies();
         if (alive > 0 || !IsStandingOnExit(player.position))
