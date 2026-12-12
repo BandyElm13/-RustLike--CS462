@@ -1,172 +1,138 @@
 // This file was written or refactored with the assistance of AI coding tools
+using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.Rendering;
 
 /// <summary>
-/// Builds a round mesh in code. Land gets hills from noise. Water is a smooth shell.
-/// The mesh sits at the object's origin, so the radius is in local units.
+/// Icosphere land. Subdivision instead of a latitude grid, so the poles are not pinched.
+/// Height comes from PlanetTerrain, which the prop scatter uses too.
 /// </summary>
 public static class PlanetMeshBuilder
 {
     public const string LandName = "PlanetCreator Land";
     public const string WaterName = "PlanetCreator Water";
 
-    public static Mesh Land(float radius, int latitude, int longitude, float terrainHeight, float seaLevel, bool paintWaterline, int seed, PlanetPalette palette)
+    private static readonly int[] BaseTriangles =
     {
-        Sphere sphere = BuildSphere(radius, latitude, longitude, terrainHeight, seed);
-        Color[] colors = new Color[sphere.Vertices.Length];
-        for (int i = 0; i < colors.Length; i++)
-            colors[i] = Paint(sphere.Vertices[i].magnitude, sphere.Lowest, sphere.Highest, radius, seaLevel, paintWaterline, palette);
-        return Finish(sphere, colors, LandName);
-    }
+        0, 11, 5,  0, 5, 1,   0, 1, 7,   0, 7, 10,  0, 10, 11,
+        1, 5, 9,   5, 11, 4,  11, 10, 2,  10, 7, 6,  7, 1, 8,
+        3, 9, 4,   3, 4, 2,   3, 2, 6,    3, 6, 8,   3, 8, 9,
+        4, 9, 5,   2, 4, 11,  6, 2, 10,   8, 6, 7,   9, 8, 1
+    };
 
-    public static Mesh Water(float radius, int latitude, int longitude)
+    public static Mesh Land(PlanetTerrainSettings settings, PlanetBiomeSettings[] biomes, int subdivision)
     {
-        Sphere sphere = BuildSphere(radius, latitude, longitude, 0f, 0);
-        return Finish(sphere, null, WaterName);
-    }
+        List<Vector3> verts = BaseVertices();
+        List<int> tris = new List<int>(BaseTriangles);
+        subdivision = Mathf.Clamp(subdivision, 0, 6);
+        for (int i = 0; i < subdivision; i++)
+            tris = Subdivide(verts, tris);
 
-    private struct Sphere
-    {
-        public Vector3[] Vertices;
-        public Vector2[] Uvs;
-        public int[] Triangles;
-        public float Lowest;
-        public float Highest;
-    }
+        Vector3[] positions = new Vector3[verts.Count];
+        for (int i = 0; i < verts.Count; i++)
+            positions[i] = verts[i].normalized * PlanetTerrain.RadiusAt(verts[i], settings);
 
-    private static Sphere BuildSphere(float radius, int latitude, int longitude, float terrainHeight, int seed)
-    {
-        latitude = Mathf.Max(3, latitude);
-        longitude = Mathf.Max(3, longitude);
+        int[] triangles = tris.ToArray();
+        FaceOutward(positions, triangles);
 
-        int row = longitude + 1;
-        int vertCount = (latitude + 1) * row;
-        Vector3[] vertices = new Vector3[vertCount];
-        Vector2[] uvs = new Vector2[vertCount];
-        Vector3 seedOffset = new Vector3(seed * 0.17f, seed * 0.31f, seed * 0.13f);
-
-        float lowest = radius;
-        float highest = radius;
-        int index = 0;
-        for (int y = 0; y <= latitude; y++)
-        {
-            float v = y / (float)latitude;
-            float polar = Mathf.PI * v;
-            for (int x = 0; x <= longitude; x++)
-            {
-                float u = x / (float)longitude;
-                float azimuth = Mathf.PI * 2f * u;
-                Vector3 direction = new Vector3(
-                    Mathf.Sin(polar) * Mathf.Cos(azimuth),
-                    Mathf.Cos(polar),
-                    Mathf.Sin(polar) * Mathf.Sin(azimuth));
-
-                float noise = Fbm(direction * 2.2f + seedOffset);
-                float height = radius * (1f + terrainHeight * (noise * 2f - 1f));
-                if (height < lowest) lowest = height;
-                if (height > highest) highest = height;
-
-                vertices[index] = direction * height;
-                uvs[index] = new Vector2(u, 1f - v);
-                index++;
-            }
-        }
-
-        int[] triangles = new int[latitude * longitude * 6];
-        int tri = 0;
-        for (int y = 0; y < latitude; y++)
-        {
-            for (int x = 0; x < longitude; x++)
-            {
-                int a = y * row + x;
-                int b = a + 1;
-                int c = a + row;
-                int d = c + 1;
-                // a -- b
-                // |    |
-                // c -- d
-                triangles[tri++] = a;
-                triangles[tri++] = b;
-                triangles[tri++] = d;
-                triangles[tri++] = a;
-                triangles[tri++] = d;
-                triangles[tri++] = c;
-            }
-        }
-
-        FaceOutward(vertices, triangles);
-
-        return new Sphere
-        {
-            Vertices = vertices,
-            Uvs = uvs,
-            Triangles = triangles,
-            Lowest = lowest,
-            Highest = highest
-        };
-    }
-
-    private static Color Paint(float height, float lowest, float highest, float radius, float seaLevel, bool waterline, PlanetPalette palette)
-    {
-        if (!waterline)
-        {
-            float band = Mathf.InverseLerp(lowest, highest, height);
-            if (band < 0.55f) return palette.Land;
-            return Color.Lerp(palette.Land, palette.Mountain, (band - 0.55f) / 0.45f);
-        }
-
-        float sea = radius * seaLevel;
-        float above = (height - sea) / Mathf.Max(0.001f, highest - sea);
-        if (above <= 0f) return palette.Shore;
-        if (above < 0.25f) return Color.Lerp(palette.Shore, palette.Land, above / 0.25f);
-        if (above < 0.7f) return palette.Land;
-        return Color.Lerp(palette.Land, palette.Mountain, (above - 0.7f) / 0.3f);
-    }
-
-    private static Mesh Finish(Sphere sphere, Color[] colors, string meshName)
-    {
         Mesh mesh = new Mesh();
-        mesh.name = meshName;
-        if (sphere.Vertices.Length > 65535) mesh.indexFormat = IndexFormat.UInt32;
-        mesh.vertices = sphere.Vertices;
-        mesh.uv = sphere.Uvs;
-        mesh.triangles = sphere.Triangles;
-        if (colors != null) mesh.colors = colors;
+        mesh.name = LandName;
+        if (positions.Length > 65535) mesh.indexFormat = IndexFormat.UInt32;
+        mesh.vertices = positions;
+        mesh.triangles = triangles;
+        mesh.RecalculateNormals();
+        mesh.colors = Colors(positions, settings, biomes);
+        mesh.RecalculateBounds();
+        return mesh;
+    }
+
+    public static Mesh Shell(float radius, int subdivision)
+    {
+        List<Vector3> verts = BaseVertices();
+        List<int> tris = new List<int>(BaseTriangles);
+        subdivision = Mathf.Clamp(subdivision, 0, 5);
+        for (int i = 0; i < subdivision; i++)
+            tris = Subdivide(verts, tris);
+
+        Vector3[] positions = new Vector3[verts.Count];
+        for (int i = 0; i < verts.Count; i++)
+            positions[i] = verts[i].normalized * radius;
+
+        int[] triangles = tris.ToArray();
+        FaceOutward(positions, triangles);
+
+        Mesh mesh = new Mesh();
+        mesh.name = WaterName;
+        if (positions.Length > 65535) mesh.indexFormat = IndexFormat.UInt32;
+        mesh.vertices = positions;
+        mesh.triangles = triangles;
         mesh.RecalculateNormals();
         mesh.RecalculateBounds();
         return mesh;
     }
 
-    /// <summary>Perlin on three planes, so the noise wraps around a sphere instead of a flat sheet.</summary>
-    private static float Noise3(Vector3 p)
+    private static Color[] Colors(Vector3[] positions, PlanetTerrainSettings settings, PlanetBiomeSettings[] biomes)
     {
-        float xy = Mathf.PerlinNoise(p.x, p.y);
-        float yz = Mathf.PerlinNoise(p.y + 19.2f, p.z);
-        float zx = Mathf.PerlinNoise(p.z + 47.6f, p.x + 8.4f);
-        return (xy + yz + zx) / 3f;
-    }
-
-    private static float Fbm(Vector3 p)
-    {
-        float sum = 0f;
-        float amplitude = 1f;
-        float frequency = 1f;
-        float total = 0f;
-        for (int i = 0; i < 4; i++)
+        Color[] colors = new Color[positions.Length];
+        for (int i = 0; i < positions.Length; i++)
         {
-            sum += amplitude * Noise3(p * frequency);
-            total += amplitude;
-            amplitude *= 0.5f;
-            frequency *= 2f;
+            Vector3 dir = positions[i].normalized;
+            float radius = positions[i].magnitude;
+            float slope = PlanetTerrain.SlopeDegrees(dir, settings);
+            float elevation = PlanetTerrain.Elevation(radius, settings);
+            float latitude = PlanetTerrain.Latitude(dir, settings);
+            colors[i] = PlanetBiomeMath.Blend(biomes, elevation, slope, latitude);
+            colors[i].a = 1f;
         }
-        return total > 0f ? sum / total : 0f;
+        return colors;
     }
 
-    /// <summary>
-    /// Most triangles should point away from the center. One skinny triangle near a pole
-    /// can point the other way, so this votes across the mesh before flipping.
-    /// </summary>
+    private static List<Vector3> BaseVertices()
+    {
+        float t = (1f + Mathf.Sqrt(5f)) * 0.5f;
+        return new List<Vector3>
+        {
+            new Vector3(-1f, t, 0f).normalized, new Vector3(1f, t, 0f).normalized,
+            new Vector3(-1f, -t, 0f).normalized, new Vector3(1f, -t, 0f).normalized,
+            new Vector3(0f, -1f, t).normalized, new Vector3(0f, 1f, t).normalized,
+            new Vector3(0f, -1f, -t).normalized, new Vector3(0f, 1f, -t).normalized,
+            new Vector3(t, 0f, -1f).normalized, new Vector3(t, 0f, 1f).normalized,
+            new Vector3(-t, 0f, -1f).normalized, new Vector3(-t, 0f, 1f).normalized
+        };
+    }
+
+    private static List<int> Subdivide(List<Vector3> verts, List<int> tris)
+    {
+        var mid = new Dictionary<long, int>();
+        var next = new List<int>(tris.Count * 4);
+        for (int i = 0; i < tris.Count; i += 3)
+        {
+            int a = tris[i];
+            int b = tris[i + 1];
+            int c = tris[i + 2];
+            int ab = Midpoint(verts, mid, a, b);
+            int bc = Midpoint(verts, mid, b, c);
+            int ca = Midpoint(verts, mid, c, a);
+            next.Add(a); next.Add(ab); next.Add(ca);
+            next.Add(b); next.Add(bc); next.Add(ab);
+            next.Add(c); next.Add(ca); next.Add(bc);
+            next.Add(ab); next.Add(bc); next.Add(ca);
+        }
+        return next;
+    }
+
+    private static int Midpoint(List<Vector3> verts, Dictionary<long, int> mid, int a, int b)
+    {
+        int lo = a < b ? a : b;
+        int hi = a < b ? b : a;
+        long key = ((long)lo << 32) | (uint)hi;
+        if (mid.TryGetValue(key, out int found)) return found;
+        verts.Add(((verts[a] + verts[b]) * 0.5f).normalized);
+        int index = verts.Count - 1;
+        mid[key] = index;
+        return index;
+    }
+
     private static void FaceOutward(Vector3[] vertices, int[] triangles)
     {
         float score = 0f;
@@ -181,7 +147,6 @@ public static class PlanetMeshBuilder
             if (normal.sqrMagnitude < 0.000001f) continue;
             score += Vector3.Dot(normal, a);
         }
-
         if (score >= 0f) return;
         for (int t = 0; t < triangles.Length; t += 3)
         {
