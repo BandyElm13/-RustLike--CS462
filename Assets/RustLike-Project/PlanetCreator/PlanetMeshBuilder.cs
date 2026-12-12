@@ -163,27 +163,31 @@ public static class PlanetMeshBuilder
         return total > 0f ? sum / total : 0f;
     }
 
-    /// <summary>If the first solid triangle points inward, swap every triangle so the outside is the front.</summary>
+    /// <summary>
+    /// Most triangles should point away from the center. One skinny triangle near a pole
+    /// can point the other way, so this votes across the mesh before flipping.
+    /// </summary>
     private static void FaceOutward(Vector3[] vertices, int[] triangles)
     {
-        for (int i = 0; i < triangles.Length; i += 3)
+        float score = 0f;
+        int step = Mathf.Max(1, (triangles.Length / 3) / 24);
+        for (int n = 0; n < triangles.Length / 3; n += step)
         {
+            int i = n * 3;
             Vector3 a = vertices[triangles[i]];
             Vector3 b = vertices[triangles[i + 1]];
             Vector3 c = vertices[triangles[i + 2]];
             Vector3 normal = Vector3.Cross(b - a, c - a);
             if (normal.sqrMagnitude < 0.000001f) continue;
+            score += Vector3.Dot(normal, a);
+        }
 
-            if (Vector3.Dot(normal, a + b + c) < 0f)
-            {
-                for (int t = 0; t < triangles.Length; t += 3)
-                {
-                    int swap = triangles[t + 1];
-                    triangles[t + 1] = triangles[t + 2];
-                    triangles[t + 2] = swap;
-                }
-            }
-            return;
+        if (score >= 0f) return;
+        for (int t = 0; t < triangles.Length; t += 3)
+        {
+            int swap = triangles[t + 1];
+            triangles[t + 1] = triangles[t + 2];
+            triangles[t + 2] = swap;
         }
     }
 }
