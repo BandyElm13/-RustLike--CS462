@@ -1,4 +1,4 @@
-// Transparent shell. Waves move along the surface in the shader, so the collider stays still.
+// Transparent shell. Waves stay in the shader so the ground collider does not move.
 Shader "RustLike/Planet Water"
 {
     Properties
@@ -14,17 +14,16 @@ Shader "RustLike/Planet Water"
 
         Pass
         {
-            Name "Forward"
+            Name "Unlit"
             Tags { "LightMode" = "UniversalForward" }
-            Cull Back
-            ZWrite On
+            Cull Off
+            ZWrite Off
             Blend SrcAlpha OneMinusSrcAlpha
 
             HLSLPROGRAM
             #pragma vertex vert
             #pragma fragment frag
             #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Core.hlsl"
-            #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Lighting.hlsl"
 
             CBUFFER_START(UnityPerMaterial)
                 half4 _Color;
@@ -41,7 +40,6 @@ Shader "RustLike/Planet Water"
             struct Varyings
             {
                 float4 positionCS : SV_POSITION;
-                float3 normalWS : TEXCOORD0;
             };
 
             Varyings vert(Attributes input)
@@ -54,20 +52,14 @@ Shader "RustLike/Planet Water"
 
                 Varyings output;
                 output.positionCS = TransformObjectToHClip(position);
-                output.normalWS = TransformObjectToWorldNormal(input.normalOS);
                 return output;
             }
 
             half4 frag(Varyings input) : SV_Target
             {
-                Light light = GetMainLight();
-                half ndotl = saturate(dot(normalize(input.normalWS), light.direction));
-                half3 rgb = _Color.rgb * (0.35h + 0.65h * ndotl);
-                return half4(rgb, _Color.a);
+                return _Color;
             }
             ENDHLSL
         }
     }
-
-    FallBack Off
 }

@@ -1,4 +1,5 @@
-// Vertex colors from Main Planet Creator, lit by the scene's main light.
+// Same unlit path as RustLike/Unlit No Fog, plus the mesh vertex colors.
+// A lit URP shader was not drawing this generated mesh, so the planet was invisible.
 Shader "RustLike/Planet Surface"
 {
     Properties
@@ -12,16 +13,15 @@ Shader "RustLike/Planet Surface"
 
         Pass
         {
-            Name "Forward"
+            Name "Unlit"
             Tags { "LightMode" = "UniversalForward" }
-            Cull Back
             ZWrite On
+            Cull Off
 
             HLSLPROGRAM
             #pragma vertex vert
             #pragma fragment frag
             #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Core.hlsl"
-            #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Lighting.hlsl"
 
             CBUFFER_START(UnityPerMaterial)
                 half4 _Color;
@@ -52,17 +52,12 @@ Shader "RustLike/Planet Surface"
 
             half4 frag(Varyings input) : SV_Target
             {
-                Light light = GetMainLight();
-                half3 normalWS = normalize(input.normalWS);
-                half ndotl = saturate(dot(normalWS, light.direction));
+                // A fixed sun, so the hills read without the URP lighting pass.
+                half ndotl = saturate(dot(normalize(input.normalWS), half3(0.35h, 0.85h, 0.25h)));
                 half3 albedo = input.color.rgb * _Color.rgb;
-                half3 lit = albedo * light.color.rgb * (0.22h + 0.78h * ndotl);
-                lit = max(lit, albedo * 0.22h);
-                return half4(lit, 1);
+                return half4(albedo * (0.4h + 0.6h * ndotl), 1);
             }
             ENDHLSL
         }
     }
-
-    FallBack Off
 }

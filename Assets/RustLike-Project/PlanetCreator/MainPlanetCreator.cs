@@ -133,6 +133,8 @@ public class MainPlanetCreator : MonoBehaviour
         if (collider == null) collider = GetOrAdd<MeshCollider>();
         collider.enabled = true;
         collider.convex = false;
+        // Cook the hull now so Unity does not warn that the collision data is missing.
+        Physics.BakeMesh(land.GetInstanceID(), false);
         collider.sharedMesh = null;
         collider.sharedMesh = land;
     }
@@ -209,6 +211,7 @@ public class MainPlanetCreator : MonoBehaviour
 
     private void ApplySurfaceMaterial(Renderer renderer)
     {
+        renderer.enabled = true;
         Material material = ReuseOrCreate(renderer, "PlanetCreator Surface", "RustLike/Planet Surface", "Universal Render Pipeline/Lit");
         if (material == null) return;
         if (material.HasProperty("_BaseColor")) material.SetColor("_BaseColor", Color.white);
